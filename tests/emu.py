@@ -45,7 +45,10 @@ def items(): return {i['t']: i for i in state().get('items', [])}
 def widgets(n): sh('am start -W -n t.host/.Main'); time.sleep(3); shot(n)
 def shade(): sh('cmd statusbar expand-notifications'); time.sleep(2)
 def action(t):
-    if not find(t, 2): tap('Expand|展開', 2)
+    if not find(t, 1):
+        # 展開栗子那一則：同一排最靠近「栗子的標題」的展開鈕
+        l = [(n.get('text') or n.get('content-desc') or '', list(map(int, re.findall(r'\d+', n.get('bounds'))))) for n in nodes()]; y = [b[1] for x, b in l if re.search('回書商電話', x)]; e = [b for x, b in l if re.search('^(Expand|展開)', x)]
+        if y and e: a, b, c, d = min(e, key=lambda q: abs(q[1] - y[-1])); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(1)
     return tap(t)
 time.sleep(90); setclock(D(28, 10, 0)); sh('logcat -G 16M'); sh('logcat -b all -c'); say('時區', sh('date'))
 print(sp.run(['adb', 'install', '-r', 'android/out/kuri-todo.apk'], capture_output=True, text=True))

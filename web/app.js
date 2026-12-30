@@ -1,0 +1,209 @@
+{
+const C = Core, $ = (q, e = document) => e.querySelector(q), native = window.KuriNative ?? null, now = () => Date.now();
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const KEY = 'kuri-todo-v1', APK = 'https://github.com/bacon-sys/kuri-todo/releases/latest';
+const UA = navigator.userAgent, ios = /iP(hone|ad|od)/.test(UA) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, droid = /Android/.test(UA);
+const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---- 存取 ----
+let s, bad = false;
+const load = () => { let o = null; try { const t = native ? native.load() : localStorage.getItem(KEY); o = t && JSON.parse(t); } catch {} s = C.mend(o); C.purge(s, now()); };
+const save = () => { try { const t = JSON.stringify(s); native ? native.save(t) : localStorage.setItem(KEY, t); bad = false; } catch { if (!bad) toast('沒有存成功，這支手機可能沒有空間了'); bad = true; } };
+const uid = () => now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// ---- 圖 ----
+const I = { mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>', plus: '<path d="M12 5v14M5 12h14"/>', eye: '<path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.600"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', back: '<path d="M15 5l-7 7 7 7"/>', nap: '<path d="M4 7h6l-6 8h6M14 4h5l-5 6h5"/>', cal: '<path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/>' };
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const SEED = '<path d="M0-11C5-5 6.400 3 4.400 7.600 3 11-3 11-4.400 7.600-6.400 3-5-5 0-11z" fill="#3B332E"/><path d="M0-10Q-4.500 0-2.500 9.500M0-10V10M0-10Q4.500 0 2.500 9.500" stroke="#E8DCC4" fill="none" stroke-width="1.300"/>';
+const seed = '<svg viewBox="-8 -13 16 26" aria-hidden="true">' + SEED + '</svg>';
+// 一罐 30 顆：每層 5 顆，往上疊
+const rnd = i => { const x = Math.sin(i * 91.700) * 1e4; return x - Math.floor(x); };
+const jarArt = n => { let g = ''; for (let i = 0; i < n; i++) { const r = Math.floor(i / 5); g += `<g transform="translate(${17 + [2, 3, 1, 4, 0][i % 5] * 10.500 + (r % 2 ? 2 : -2) + (rnd(i + 1) - .5) * 4} ${77 - r * 9.200 - rnd(i + 40) * 3}) rotate(${Math.round(rnd(i + 9) * 150 - 75)}) scale(.8)">${SEED}</g>`; }
+  return `<svg viewBox="0 0 76 88" aria-hidden="true"><path d="M8 24q0-7 8-8h44q8 1 8 8v54q0 7-8 7H16q-8 0-8-7z" fill="#F4F0E2" fill-opacity=".62"/>${g}<path d="M8 24q0-7 8-8h44q8 1 8 8v54q0 7-8 7H16q-8 0-8-7z" fill="none" stroke="#B9A98C" stroke-width="2.500"/><path d="M15 30v40" stroke="#FFF" stroke-width="4" stroke-linecap="round" opacity=".7"/><rect x="11" y="3" width="54" height="13" rx="5" fill="#A8693A"/><path d="M16 7.500h44" stroke="#D09A63" stroke-width="2.500" stroke-linecap="round"/></svg>`; };
+
+// ---- 栗子祕書 ----
+const tod = () => { if (s.set.theme !== 'auto') return s.set.theme; const h = new Date().getHours() + new Date().getMinutes() / 60; return h < 5.5 || h >= 18.5 ? 'night' : 'day'; };
+const napping = () => { const h = new Date().getHours() + new Date().getMinutes() / 60; return h >= 22.5 || h < 6; };
+const short = (t, n = 12) => [...t].length > n ? [...t].slice(0, n - 1).join('') + '…' : t;
+const report = () => {
+  const g = C.groups(s, now()), n = g.late.length + g.today.length, all = C.open(s).length, did = C.doneOn(s, now());
+  if (g.late.length) return `<em>${esc(short(g.late.at(-1).t))}</em>，做好了嗎？`;
+  if (g.today.length) return `今天還有 <em>${n} 件</em>。<span class="nb">${esc(C.clock(g.today[0].at))}</span>，${esc(short(g.today[0].t, 10))}。`;
+  if (g.tomorrow.length) return `今天沒有要趕的。明天有 <em>${g.tomorrow.length} 件</em>。`;
+  if (g.later.length) return `最近的一件是 ${esc(C.dayName(g.later[0].at, now()))}。`;
+  if (all) return `有 <em>${all} 件</em>有空再做，不急。`;
+  return did ? `都做完了！今天收了 <em>${did} 顆</em>瓜子。` : '有事就交給我，我幫你記住。';
+};
+const CHAT = [() => { const n = C.doneOn(s, now()); return [n ? 10 : 4, n ? `今天收了 ${n} 顆瓜子，香香的。` : '嗨，今天要記什麼？']; }, () => [3, '先吃一顆，再幫你盯著。'], () => [2, '洗把臉，上工。'], () => { const f = C.groups(s, now()).free; return [0, f.length ? `有空的話，可以先做「${esc(short(f[0].t, 9))}」。` : '桌面很乾淨，喜歡。']; }, () => [5, '嘴巴塞滿了，等我一下。']];
+let mood = null, moodT = 0, tapN = 0;
+const setMood = (m, ms = 5000) => { clearTimeout(moodT); mood = m; paintPet(); if (m) moodT = setTimeout(() => { mood = null; paintPet(); }, ms); };
+const paintPet = () => {
+  if (page !== 'home' || !$('#pet')) return; const nap = !mood && napping();
+  Kuri.draw($('#pet canvas'), mood ? { seeds: 0, pose: mood.pose ?? 0, face: mood.face } : nap ? { seeds: 0, pose: 0, face: 'shut' } : { seeds: 0, pose: 0 });
+  const t = mood?.say ?? (nap ? 'zzz…… ' : '') + report(), e = $('#say'); if (e.innerHTML !== t) e.innerHTML = t; $('#pet').classList.toggle('hop', !!mood?.hop);
+};
+
+// ---- 畫面 ----
+let page = 'home', sheet = null;
+const meta = i => { const n = now(), o = []; if (i.at) { const p = i.at <= n; o.push(`<span class="${p ? 'past' : ''}">${ic('bell')}${p ? '已過 ' : ''}${esc([0, 1].includes(C.gap(i.at, n)) ? C.clock(i.at) : C.label(i.at, n))}</span>`); if (i.next && i.next !== i.at && !i.w) o.push(`<span>${ic('nap')}${esc(C.clock(i.next))} 再叫你</span>`); } if (i.w) o.push(`<span class="hot">${ic('eye')}盯著我</span>`); return o.length ? `<span class="meta">${o.join('')}</span>` : ''; };
+const row = i => `<div class="item" data-id="${i.id}"><button class="box" data-a="tick" data-id="${i.id}" aria-label="完成：${esc(i.t)}"><i></i></button><button class="open" data-a="edit" data-id="${i.id}"><b>${esc(i.t)}</b>${meta(i)}</button></div>`;
+const GROUP = [['late', '時間過了'], ['today', '今天'], ['tomorrow', '明天'], ['later', '之後'], ['free', '有空再做']];
+const tipHome = () => native || home || s.tip || !(ios || droid) ? '' : `<div class="tip"><span class="grow">${ios ? '把我放到主畫面，資料才不會被 Safari 清掉。' : '這是網頁版。安裝 Android 版才會跳提醒。'}</span><button class="link" data-a="${ios ? 'howto' : 'apk'}">怎麼做</button></div>`;
+const VIEW = {
+  home() {
+    const d = new Date(), g = C.groups(s, now()), n = C.total(s), j = C.jar(n);
+    return `<section class="scene"><p class="date soft">${d.getMonth() + 1}月${d.getDate()}日 星期${C.WD[d.getDay()]}</p><button class="round" data-a="go" data-v="set" aria-label="設定">${ic('gear')}</button>
+      <p class="say" id="say" aria-live="polite"></p><div id="pet"><div><canvas></canvas></div><button data-a="pet" aria-label="跟栗子說話"></button></div><div class="desk"></div>
+      <button id="jar" data-a="go" data-v="jar" aria-label="瓜子罐，共 ${n} 顆">${jarArt(j.now)}<span>${n} 顆</span></button></section>
+      <div class="list">${tipHome()}${GROUP.map(([k, t]) => g[k].length ? `<h2>${t}</h2>${g[k].map(row).join('')}` : '').join('') || `<p class="empty">桌上沒有待辦。<br>想到什麼，直接打字或用說的。</p>`}</div>
+      <div class="foot0">${s.set.words.length ? `<div class="words">${s.set.words.map((w, i) => `<button data-a="word" data-v="${i}">${esc(wordName(w))}</button>`).join('')}</div>` : ''}<div class="bar"><button class="field" data-a="new">想到什麼，寫給栗子</button><button class="round" data-a="voice" aria-label="用說的">${ic('mic')}</button><button class="round add" data-a="new" aria-label="新增一件">${ic('plus')}</button></div></div>`;
+  },
+  jar() {
+    const n = C.total(s), j = C.jar(n), l = s.items.filter(i => i.done).sort((a, b) => b.done - a.done), days = new Map(); for (const i of l) { const k = C.dayName(i.done, now()); days.set(k, [...days.get(k) ?? [], i]); }
+    return `<div class="page"><div class="top"><button class="round" data-a="go" data-v="home" aria-label="回到桌面">${ic('back')}</button><h1>瓜子罐</h1></div>
+      <div class="card" style="overflow:hidden"><h2>${n ? `收了 ${n} 顆瓜子` : '還沒有瓜子'}</h2><p class="soft">${n ? (j.full ? `滿了 ${j.full} 罐，這一罐 ${j.now} 顆。` : `再 ${C.JAR - j.now} 顆就滿一罐。`) : '每做完一件事，栗子就收一顆。'}</p><canvas id="pile"></canvas></div>
+      ${l.length ? `<div class="card"><h2>做完的事</h2><p class="soft small">按錯了可以放回清單。明細留 ${C.KEEP} 天，瓜子一直都在。</p>${[...days].map(([k, v]) => `<h3 class="soft" style="margin-top:14px">${esc(k)}　${v.length} 顆</h3>${v.map(i => `<div class="done">${seed}<span>${esc(i.t)}</span><button data-a="undone" data-id="${i.id}">放回去</button></div>`).join('')}`).join('')}</div>` : ''}</div>`;
+  },
+  set() {
+    const q = s.set, can = native?.canNotify(), time = (k, n) => `<label class="set"><span>${n}</span><input type="time" id="t-${k}" value="${q[k]}" required></label>`;
+    return `<div class="page"><div class="top"><button class="round" data-a="go" data-v="home" aria-label="回到桌面">${ic('back')}</button><h1>設定</h1></div>
+      ${native ? `<div class="card"><h2>提醒</h2><div class="set"><span>通知${can ? '已經打開' : '還沒打開'}</span>${can ? '' : '<button class="link" data-a="allow">打開</button>'}</div><button class="set" data-a="late"><span>提醒不準時？</span><span class="soft">›</span></button></div>`
+      : `<div class="card"><h2>${ios ? 'iPhone 版說明' : '網頁版說明'}</h2><p>${ios ? '網頁版不能自己跳通知，所以有時間的事，可以加進手機的行事曆，由行事曆提醒你。' : '網頁版關掉後不會跳通知。Android 手機請改用安裝版。'}</p><div class="pick" style="margin-top:12px">${ios ? '<button data-a="howto">放到主畫面</button>' : '<button data-a="apk">下載 Android 版</button>'}</div></div>`}
+      <div class="card"><h2>盯著我</h2><p class="soft small">${native ? '沒做完，隔多久再叫一次' : '這項要用 Android 版才會重複提醒'}</p><div class="pick" style="margin:12px 0 6px">${[15, 30, 60].map(v => `<button data-a="every" data-v="${v}" aria-pressed="${q.every === v}">${v} 分鐘</button>`).join('')}</div>${time('from', '晚上不吵我，從')}${time('to', '到早上')}</div>
+      <div class="card"><h2>快速時間</h2><p class="soft small">說「早上」「傍晚」「晚上」時，栗子用這個時間</p>${time('am', '早上')}${time('eve', '傍晚')}${time('pm', '晚上')}</div>
+      <div class="card"><h2>常用小事</h2><p class="soft small">放在輸入列上面，點一下就帶入。最多 8 個。</p>${q.words.map((w, i) => `<div class="set ${i ? '' : 'first'}"><span>${esc(w)}</span><button class="link" data-a="word-del" data-v="${i}" aria-label="拿掉 ${esc(w)}">拿掉</button></div>`).join('')}${q.words.length < 8 ? '<div class="row" style="margin-top:8px"><input type="text" id="word" class="grow" maxlength="10" placeholder="例如：印" aria-label="新的常用小事"><button class="btn" data-a="word-add">加入</button></div>' : ''}</div>
+      ${native ? `<div class="card"><h2>主畫面小工具</h2><p class="soft small">點一種就放到主畫面，也可以長按主畫面自己找。</p><div class="pick" style="margin-top:12px">${[['small', '小的 2×2'], ['wide', '清單 4×2'], ['line', '一條 4×1']].map(([v, n]) => `<button data-a="pin" data-v="${v}">${n}</button>`).join('')}</div><p style="margin:16px 0 9px">底色</p><div class="pick">${[['wood', '木屑窩'], ['clear', '透明']].map(([v, n]) => `<button data-a="widget" data-v="${v}" aria-pressed="${q.widget === v}">${n}</button>`).join('')}</div></div>` : ''}
+      <div class="card"><h2>畫面明暗</h2><div class="pick" style="margin-top:12px">${[['auto', '晚上自動變夜燈'], ['day', '木屑窩'], ['night', '夜燈']].map(([v, n]) => `<button data-a="theme" data-v="${v}" aria-pressed="${q.theme === v}">${n}</button>`).join('')}</div></div>
+      <div class="card"><h2>備份</h2><p class="soft small">待辦只存在這支手機，不會上傳。換手機前先存一份。</p><div class="pick" style="margin-top:12px"><button data-a="backup">存備份檔</button><button data-a="restore">讀備份檔</button></div></div>
+      <button class="btn red" data-a="wipe">清除所有資料</button></div>`;
+  },
+};
+const wordName = w => ({ 買: '買東西', 回訊息給: '回訊息', 打電話給: '打電話', 帶: '帶東西' })[w] ?? w;
+const render = top => {
+  const t = tod(), r = document.documentElement; r.dataset.tod = t; const v = n => getComputedStyle(r).getPropertyValue(n).trim(), up = v(page === 'home' ? '--sky' : '--bg');
+  $('meta[name=theme-color]').content = up; native?.bars(up, v('--bg'), t !== 'night');
+  const y = scrollY; $('#view').innerHTML = VIEW[page](); paintPet();
+  if (page === 'jar') { const w = $('.card').clientWidth, n = C.jar(C.total(s)).now; Kuri.pile($('#pile'), n, w, n ? 34 + Math.ceil(n / 14) * 13 : 10); }
+  scrollTo(0, top ? 0 : y);
+};
+
+// ---- 提示條 ----
+let toastT = 0, back = null;
+const toast = (t, undo, name = '復原') => { const e = $('#toast'); back = undo ?? null; e.innerHTML = `<span></span>${undo ? `<button data-a="undo">${name}</button>` : ''}`; $('span', e).textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => { e.classList.remove('on'); back = null; }, 6000); };
+
+// ---- 做完：勾變瓜子，飛進罐子 ----
+const busy = new Set();
+const tick = async (id, el) => {
+  const i = s.items.find(q => q.id === id); if (!i || i.done || busy.has(id)) return; busy.add(id);
+  C.finish(s, id, now()); save();
+  const g = C.groups(s, now()), left = g.late.length + g.today.length, rest = C.open(s).length, n = C.total(s);
+  const say = n % C.JAR === 0 ? `瓜子罐裝滿了！第 ${n / C.JAR} 罐。` : !rest ? '全部做完了！瓜子收好了。' : !left && i.at ? '今天的都做完了，剩下的不急。' : `收好一顆！${left ? `今天還有 ${left} 件。` : `還有 ${rest} 件，不急。`}`;
+  toast(`完成：${short(i.t, 14)}`, () => { C.restore(s, id, now()); save(); setMood(null); render(); });
+  const item = el?.closest('.item'), jar = $('#jar');
+  if (item) {
+    item.classList.add('off'); $('.box i', item).innerHTML = seed;
+    if (!still.matches && jar && document.body.animate) {
+      const a = $('.box svg', item).getBoundingClientRect(), b = jar.getBoundingClientRect(), f = document.createElement('div'); f.className = 'fly'; f.innerHTML = seed; document.body.append(f);
+      await new Promise(r => setTimeout(r, 260)); $('.box i', item)?.replaceChildren();
+      const x0 = a.left + a.width / 2 - 13, y0 = a.top + a.height / 2 - 21, x1 = b.left + b.width / 2 - 13, y1 = Math.max(-60, b.top - 4), at = (p, r, k) => ({ transform: `translate(${x0 + (x1 - x0) * p}px,${y0 + (y1 - y0) * p - Math.sin(p * 3.140) * 70}px) rotate(${r}deg) scale(${k})` });
+      const h = item.offsetHeight; item.animate([{ height: h + 'px', opacity: 1, marginBottom: '9px' }, { height: h + 'px', opacity: 1, marginBottom: '9px', offset: .35 }, { height: 0, opacity: 0, marginBottom: 0 }], { duration: 620, easing: 'ease-in-out', fill: 'forwards' });
+      await f.animate([at(0, 0, 1), at(.25, 110, 1.250), at(.5, 210, 1.200), at(.75, 300, 1), at(1, 380, .72)], { duration: 640, easing: 'ease-in' }).finished.catch(() => {}); f.remove();
+    } else await new Promise(r => setTimeout(r, 350));
+  }
+  busy.delete(id); if (page === 'home' && !busy.size) render(); $('#jar')?.classList.add('bump'); setMood({ pose: 10, hop: !rest || n % C.JAR === 0, say }, 4500);
+};
+
+// ---- 面板 ----
+const fit = () => { const v = window.visualViewport, e = $('#shade'); if (!v || e.hidden) return; e.style.height = v.height + 'px'; e.style.top = v.offsetTop + 'px'; };
+window.visualViewport?.addEventListener('resize', fit); window.visualViewport?.addEventListener('scroll', fit);
+const close = () => { sheet = null; const e = $('#shade'); e.hidden = true; e.innerHTML = ''; };
+const local = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const head = t => `<div class="row"><h2 class="grow" style="font-size:24px">${t}</h2><button class="x" data-a="close" aria-label="關閉">×</button></div>`;
+const SHEET = {
+  item() { const q = sheet; return `${head(q.id ? '修改這件事' : '交給栗子')}<textarea id="t" maxlength="200" enterkeyhint="done" aria-label="要做什麼" aria-describedby="err" placeholder="例如：明天三點打電話給書商">${esc(q.t)}</textarea><div id="more" style="display:grid;gap:13px">${more()}</div>
+    <p class="err" id="err" aria-live="polite"></p><div class="btns ${q.id ? 'wide' : ''}">${q.id ? '<button class="btn red" data-a="del">刪除</button>' : ''}<button class="btn" data-a="ok">${q.id ? '儲存' : '記下來'}</button></div>${q.id && q.at > now() && !native ? '<button class="link" data-a="cal-now">加到手機行事曆</button>' : ''}`; },
+  ask() { return `${head(sheet.title)}<p>${sheet.text}</p><div class="btns"><button class="btn line" data-a="close">${sheet.no ?? '取消'}</button><button class="btn" data-a="yes">${sheet.yes}</button></div>`; },
+  hello() { return `<div style="text-align:center;height:196px"><canvas id="face" style="transform:scale(.8);transform-origin:50% 0"></canvas></div><h2 style="text-align:center;font-size:26px">嗨，我是栗子，你的小祕書</h2><p style="text-align:center">想到什麼就交給我。寫「明天三點打電話」，我會自己抓時間。<br>做完打勾，就收一顆瓜子。</p><div class="btns"><button class="btn" data-a="hello">${native ? '好，時間到了提醒我' : '開始'}</button></div>`; },
+  howto() { return `${head('放到 iPhone 主畫面')}<ol><li>用 <b>Safari</b> 打開這一頁</li><li>按下方或右上角的「分享」</li><li>往下找「加入主畫面」，按「加入」</li><li>之後從主畫面的栗子打開</li></ol><p class="soft">放好以後再開始記，因為主畫面版和 Safari 的資料是分開的。</p><div class="btns"><button class="btn" data-a="tip-off">知道了</button></div>`; },
+};
+const when = q => q.at ? `<div class="when">${ic('bell')}<span class="grow">${esc(C.label(q.at, now()))}${q.at <= now() ? '<span class="err">　已經過了</span>' : ''}</span></div>` : '';
+const more = () => { const q = sheet, l = C.quick(now(), s.set); return `${when(q)}<div class="pick">${l.map((x, i) => `<button data-a="at" data-v="${x.at}" aria-pressed="${!q.own && q.at === x.at}">${x.n}</button>`).join('')}<button data-a="own" aria-pressed="${!!q.own}">自己選</button><button data-a="at" data-v="0" aria-pressed="${!q.at && !q.own}">不提醒</button></div>
+  ${q.own ? `<input type="datetime-local" id="own" value="${local(q.at || C.quick(now())[0].at)}" aria-label="提醒時間">` : ''}${q.at ? `<button class="set first" data-a="watch" role="switch" aria-checked="${!!q.w}" style="min-height:52px"><span style="line-height:1.35">盯著我<br><span class="soft small">${native ? `沒做完，每 ${s.set.every} 分鐘再叫一次` : '重要的事，行事曆會提醒兩次'}</span></span><span class="sw"></span></button>` : ''}`; };
+const openSheet = o => { close(); $('#toast').classList.remove('on'); sheet = o; const e = $('#shade'); e.hidden = false; e.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${SHEET[o.type]()}</div>`; fit(); if (o.type === 'hello') Kuri.draw($('#face'), { seeds: 0, pose: 4 }); if (o.type === 'item' && !o.id) { const t = $('#t'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); } else $('.btn:last-child', e)?.focus({ preventScroll: true }); };
+// 打字時自己抓時間；自己點過時間就不再改
+const read = () => { const q = sheet; q.t = $('#t').value; if (!q.hand) { const p = C.parse(q.t, now(), s.set), at = p.past ? 0 : p.at; q.auto = at > 0; if (at !== q.at) { q.at = at; if (!at) q.w = false; $('#more').innerHTML = more(); } $('#err').textContent = p.past ? '寫的時間已經過了，這樣存不會提醒' : ''; } else $('#err').textContent = ''; };
+const openItem = (t = '', o = {}) => { openSheet({ type: 'item', t, at: 0, w: false, ...o }); if (t && !o.id) read(); };
+
+// ---- 行事曆（網頁版用） ----
+const calendar = async i => {
+  const name = '栗子待辦.ics', f = new File([C.ics(i, now())], name, { type: 'text/calendar' });
+  if (ios && home && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch {} return; }
+  const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4);
+};
+
+// ---- 用說的 ----
+const heard = t => { if (!t) return; openItem(t.replace(/[。．.]$/, '')); };
+const voice = () => {
+  if (native) return native.voice(); const R = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+  if (!R || ios && home) { openItem(); toast('按鍵盤上的麥克風就能用說的'); return; }
+  const r = new R(); r.lang = 'zh-TW'; let got = false; r.onresult = e => { got = true; heard(e.results[0][0].transcript); }; r.onerror = e => { got = true; if (e.error !== 'aborted') { openItem(); toast(e.error === 'not-allowed' ? '沒有麥克風權限，先用打字的' : '沒聽清楚，再說一次或用打字的'); } }; r.onend = () => { if (!got) setMood(null); };
+  try { r.start(); page = 'home'; setMood({ pose: 6, say: '我在聽，請說……' }, 12000); } catch { openItem(); }
+};
+
+const DO = {
+  go: v => { page = v; render(true); }, new: () => openItem(), voice, word: v => { const w = s.set.words[v]; openItem(w); },
+  pet: () => { if (!mood && napping()) return setMood({ pose: 9, say: '嗯……還有事要記嗎？' }); const [p, t] = CHAT[tapN++ % CHAT.length](); setMood({ pose: p, say: t }, 6000); },
+  tick: (v, b) => tick(b.dataset.id, b), edit: (v, b) => { const i = s.items.find(q => q.id === b.dataset.id); if (i) openItem(i.t, { ...i, hand: true, was: i.at }); },
+  undone: (v, b) => { const i = C.restore(s, b.dataset.id, now()); save(); render(); if (i) toast(`放回清單了：${short(i.t, 12)}`); },
+  at: v => { const q = sheet; q.t = $('#t').value; q.hand = true; q.own = false; q.at = +v; if (!q.at) q.w = false; if (q.auto) { const p = C.parse(q.t, now(), s.set); q.t = $('#t').value = p.t; q.auto = false; } $('#more').innerHTML = more(); $('#err').textContent = ''; },
+  own: () => { const q = sheet; q.t = $('#t').value; if (q.auto) { q.t = $('#t').value = C.parse(q.t, now(), s.set).t; q.auto = false; } q.hand = q.own = true; q.at = q.at || C.quick(now())[0].at; $('#more').innerHTML = more(); $('#own').focus(); },
+  watch: () => { sheet.w = !sheet.w; $('#more').innerHTML = more(); },
+  ok: () => {
+    const q = sheet, raw = $('#t').value.trim(), g = C.parse(raw, now(), s.set), p = q.hand || g.past ? { t: raw } : g, E = t => { $('#err').textContent = t; $('#t').focus(); };
+    if (!p.t) return E('先寫一下要做什麼'); if (q.at && q.at <= now() && q.at !== q.was) { $('#err').textContent = '這個時間已經過了，換一個吧'; return; }
+    const fresh = !q.id, i = C.put(s, q.id ?? uid(), { t: p.t, at: q.at, w: q.w }, now()); close(); page = 'home'; save(); render(fresh);
+    setMood({ pose: fresh ? 4 : 0, say: i.at > now() ? `記好了。<span class="nb">${esc(C.label(i.at, now()))}</span>${native ? '叫你' : ''}。` : fresh ? '記好了，有空再做就好。' : '改好了。' });
+    if (native && i.at > now()) native.askNotify(); if (!native && i.at > now() && (fresh || q.at !== q.was)) toast(ios ? '要手機提醒你嗎？' : '網頁版不會跳提醒', () => calendar(i), '加到行事曆');
+  },
+  del: () => { const n = s.items.findIndex(q => q.id === sheet.id), i = s.items[n]; close(); s.items.splice(n, 1); save(); render(); toast('刪掉了', () => { s.items.push(i); save(); render(); }); },
+  'cal-now': () => { const i = s.items.find(q => q.id === sheet.id); close(); calendar(i); },
+  close, undo: () => { const f = back; $('#toast').classList.remove('on'); back = null; f?.(); }, yes: () => { const f = sheet.go; close(); f(); },
+  hello: () => { s.started = true; close(); save(); render(); native?.askNotify(); if (!native) navigator.storage?.persist?.(); },
+  howto: () => openSheet({ type: 'howto' }), 'tip-off': () => { close(); s.tip = true; save(); render(); }, apk: () => open(APK, '_blank', 'noopener'),
+  allow: () => native.openSettings(true), late: () => openSheet({ type: 'ask', title: '讓提醒準時', text: '三星手機會讓少用的 App 休眠。到「應用程式資訊 → 電池」，選「不受限制」，提醒就不容易被擋掉。', yes: '帶我去設定', go: () => native.openSettings(false) }),
+  every: v => { s.set.every = +v; save(); render(); }, theme: v => { s.set.theme = v; save(); render(); }, widget: v => { s.set.widget = v; save(); render(); }, pin: v => { if (!native.pin(v)) toast('請長按主畫面，從「小工具」裡找栗子待辦'); },
+  'word-del': v => { const old = [...s.set.words]; s.set.words.splice(v, 1); save(); render(); toast('拿掉了', () => { s.set.words = old; save(); render(); }); },
+  'word-add': () => { const w = $('#word').value.trim(); if (!w) return $('#word').focus(); if (s.set.words.includes(w)) return toast('已經有這個了'); s.set.words.push(w); save(); render(); },
+  backup: () => { const t = JSON.stringify(s), n = `栗子待辦備份-${local(now()).slice(0, 10)}.json`; if (native) return native.backup(t, n); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = n; a.click(); },
+  restore: () => native ? native.restore() : $('#file').click(),
+  wipe: () => openSheet({ type: 'ask', title: '清除所有資料？', text: '待辦、做完的事和瓜子都會清掉，不能復原。設定會留著。', yes: '全部清除', go: () => { s.items = []; s.old = 0; save(); page = 'home'; render(true); } }),
+};
+const bring = t => { let o; try { o = JSON.parse(t); } catch {} if (!o || !Array.isArray(o.items) || !o.set) return toast('這不是栗子待辦的備份檔'); const n = C.mend(o); openSheet({ type: 'ask', title: '換成備份的內容？', text: `備份裡有 ${C.open(n).length} 件待辦、${C.total(n)} 顆瓜子。現在手機裡的會被換掉。`, yes: '換成備份', go: () => { s = n; s.started = true; save(); page = 'home'; render(true); toast('讀好了'); } }); };
+
+addEventListener('click', e => { if (e.target.id === 'shade' && sheet?.type !== 'hello') { if (sheet.type !== 'item' || !$('#t').value.trim() || sheet.id) close(); return; } const b = e.target.closest('[data-a]'); if (b && !b.disabled) DO[b.dataset.a]?.(b.dataset.v, b); });
+addEventListener('input', e => { const t = e.target; if (t.id === 't') read(); if (t.id === 'own' && t.value) { sheet.at = +new Date(t.value); const w = $('.when'); if (w) w.outerHTML = when(sheet); $('#err').textContent = ''; } });
+addEventListener('change', e => { const t = e.target; if (t.id.startsWith('t-') && C.isT(t.value)) { s.set[t.id.slice(2)] = t.value; save(); } if (t.id === 'file' && t.files[0]) { t.files[0].text().then(bring); t.value = ''; } });
+addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Escape' && sheet && sheet.type !== 'hello') close(); if (e.key === 'Enter' && e.target.id === 't') { e.preventDefault(); DO.ok(); } if (e.key === 'Enter' && e.target.id === 'word') DO['word-add'](); });
+
+// ---- 手機端叫得到的 ----
+window.kuriBack = () => { if (sheet) { if (sheet.type !== 'hello') close(); return true; } if (page !== 'home') { page = 'home'; render(true); return true; } return false; };
+window.kuriReload = () => { if (sheet || busy.size) { const q = native?.load(); if (q && sheet?.type === 'item') s = C.mend(JSON.parse(q)); return; } load(); render(); };
+window.kuriNotify = ok => { if (!ok) toast('通知沒有打開，時間到了我叫不到你', () => native.openSettings(true), '去打開'); if (page === 'set') render(); };
+window.kuriHeard = t => t ? heard(t) : openItem(); window.kuriShare = t => { page = 'home'; render(true); openItem(t.replace(/\s+/g, ' ').trim().slice(0, 200)); };
+window.kuriNew = () => { page = 'home'; if (!sheet) openItem(); }; window.kuriToast = toast; window.kuriSaved = ok => toast(ok ? '備份存好了' : '沒有存成功，再試一次'); window.kuriImport = bring;
+
+// 開著的時候也看時間：到點了栗子直接在畫面上說
+let mark = '';
+setInterval(() => {
+  const k = tod() + new Date().getHours() + C.open(s).filter(i => i.at && i.at <= now()).length + C.gap(now(), 0); let hit = [];
+  if (!native) { hit = C.due(s, now()); if (hit.length) save(); }
+  if (k !== mark || hit.length) { const first = !mark; mark = k; if (!first && !sheet && !busy.size && !(page === 'set')) render(); }
+  if (hit.length && !sheet) setMood({ pose: 6, hop: true, say: `時間到了：<em>${esc(short(hit[0].t))}</em>` }, 15000);
+}, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !native && !sheet) { load(); render(); } });
+addEventListener('resize', () => { if (page === 'jar') render(); });
+
+load(); render(true); if (!s.started) openSheet({ type: 'hello' }); native?.ready?.();
+if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}

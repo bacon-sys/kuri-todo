@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/wood_day" android:clipToOutline="true" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:id="@+id/kuri" android:layout_width="54dp" android:layout_height="54dp" android:scaleType="fitCenter" android:src="@drawable/k_head" android:contentDescription="栗子" android:layout_marginStart="8dp"/>
+<LinearLayout android:id="@+id/plate" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="4dp" android:layout_marginEnd="6dp" android:paddingStart="8dp" android:paddingEnd="12dp" android:paddingTop="5dp" android:paddingBottom="5dp">
+<TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="今天 下午 3:00" android:textColor="#765330" android:textSize="14sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end"/>
+<TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="回書商電話" android:textColor="#432A12" android:textSize="19sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="1dp"/>
+</LinearLayout>
+<ImageView android:id="@+id/mic" android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/card_day" android:src="@drawable/mic_day" android:scaleType="center" android:contentDescription="用說的"/>
+<ImageView android:id="@+id/add" android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/dot_day" android:src="@drawable/plus_day" android:scaleType="center" android:contentDescription="新增一件" android:layout_marginStart="6dp" android:layout_marginEnd="8dp"/>
+</LinearLayout>

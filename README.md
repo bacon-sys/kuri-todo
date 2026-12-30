@@ -1,0 +1,14 @@
+# 栗子待辦
+
+倉鼠栗子當你的小祕書：想到什麼就交給牠，時間到了提醒你，做完收一顆瓜子。
+
+**Android**：到 [Releases](https://github.com/bacon-sys/kuri-todo/releases/latest) 下載 `kuri-todo.apk`，點開安裝。
+**iPhone**：用 Safari 打開 <https://bacon-sys.github.io/kuri-todo/>，按「分享 → 加入主畫面」。
+
+待辦只存在自己的手機裡，不會上傳。Android 版沒有網路權限。
+
+- `web/`：App 畫面，也是 iPhone 用的網頁版。`core.js` 是所有規則（句子裡的時間、提醒、瓜子）。
+- `android/`：外殼、通知、小工具。`Logic.java` 的規則要和 `core.js` 一致；`layouts.py`、`images.py` 產生小工具的版面和圖。
+- `tests/`：規則、畫面、模擬手機的測試。
+
+推到 `main` 會自動測試並發布。簽章金鑰放在 Secrets 的 `KURI_TODO_KEY`。字型是 [Huninn](https://github.com/justfont/Huninn)（SIL OFL 1.1）。

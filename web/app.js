@@ -163,7 +163,7 @@ const DO = {
     const q = sheet, raw = $('#t').value.trim(), g = C.parse(raw, now(), s.set), p = q.hand || g.past ? { t: raw } : g, E = t => { $('#err').textContent = t; $('#t').focus(); };
     if (!p.t) return E('先寫一下要做什麼'); if (q.at && q.at <= now() && q.at !== q.was) { $('#err').textContent = '這個時間已經過了，換一個吧'; return; }
     const fresh = !q.id, i = C.put(s, q.id ?? uid(), { t: p.t, at: q.at, w: q.w }, now()); close(); page = 'home'; save(); render(fresh);
-    setMood({ pose: fresh ? 4 : 0, say: i.at > now() ? `記好了。<span class="nb">${esc(C.label(i.at, now()))}</span>${native ? '叫你' : ''}。` : fresh ? '記好了，有空再做就好。' : '改好了。' });
+    setMood({ pose: fresh ? 4 : 0, say: i.at > now() ? `記好了，${esc(C.dayName(i.at, now()))} <span class="nb">${esc(C.clock(i.at))}</span>${native ? ' 叫你' : ''}。` : fresh ? '記好了，有空再做就好。' : '改好了。' });
     if (native && i.at > now()) native.askNotify(); if (!native && i.at > now() && (fresh || q.at !== q.was)) toast(ios ? '要手機提醒你嗎？' : '網頁版不會跳提醒', () => calendar(i), '加到行事曆');
   },
   del: () => { const n = s.items.findIndex(q => q.id === sheet.id), i = s.items[n]; close(); s.items.splice(n, 1); save(); render(); toast('刪掉了', () => { s.items.push(i); save(); render(); }); },

@@ -66,7 +66,12 @@ public class Events extends BroadcastReceiver {
         else if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, p);
         else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, p);
         for (StatusBarNotification n : manager(c).getActiveNotifications()) if (n.getId() == NOTE && n.getTag() != null) { JSONObject i = Logic.item(s, n.getTag()); if (i == null || i.optLong("done") > 0) manager(c).cancel(n.getTag(), NOTE); }
-        if (Widget.any(c)) m.set(AlarmManager.RTC, Logic.nextLook(s, now, ZoneId.systemDefault()) + 1000, broadcast(c, new Intent(LOOK), 2));
+        if (Widget.any(c)) {
+            // 不叫醒手機，但亮著的時候要準時換樣子
+            long k = Logic.nextLook(s, now, ZoneId.systemDefault()) + 1000;
+            PendingIntent q = broadcast(c, new Intent(LOOK), 2);
+            if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExact(AlarmManager.RTC, k, q); else m.set(AlarmManager.RTC, k, q);
+        }
         Widget.all(c);
     }
 
@@ -96,6 +101,6 @@ public class Events extends BroadcastReceiver {
 
     private static void did(Context c, JSONObject s, String id) {
         manager(c).cancel(id, NOTE);
-        manager(c).notify(id, DID, note(c, "done", "收好一顆瓜子", "完成：" + Logic.item(s, id).optString("t") + "，共 " + Logic.total(s) + " 顆").setAutoCancel(true).addAction(action("復原", broadcast(c, of(UNDO, id), 13))).setTimeoutAfter(10000).build());
+        manager(c).notify(id, DID, note(c, "done", "收好一顆瓜子", "完成：" + Logic.item(s, id).optString("t") + "，共 " + Logic.total(s) + " 顆").setAutoCancel(true).addAction(action("復原", broadcast(c, of(UNDO, id), 13))).setTimeoutAfter(30000).build());
     }
 }

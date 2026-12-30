@@ -55,7 +55,7 @@ sh('am force-stop ' + P); share('明早把雨傘帶回家'); T('App 沒開時分
 sh('input keyevent 3'); sh('am kill ' + P); time.sleep(2)
 # 提醒
 a = sh("dumpsys alarm | grep -B1 -A5 'RING' | head -14"); T('鬧鐘排好了', 'RING' in a, a)
-setclock(D(28, 14, 59, 56)); time.sleep(12); n = notes(); T('三點跳提醒', '回書商電話' in n, n); shot('07-headsup'); shade(); shot('08-shade')
+setclock(D(28, 14, 59, 56)); time.sleep(3); shot('07-headsup'); time.sleep(8); n = notes(); T('三點跳提醒', '回書商電話' in n, n); shade(); shot('08-shade')
 T('按 30 分鐘後', action('^30 分鐘後$')); T('延到三點半', items()['回書商電話']['next'] == MS(28, 15, 30), items()['回書商電話']); sh('cmd statusbar collapse')
 setclock(D(28, 15, 29, 57)); time.sleep(12); n = notes(); T('三點半再叫', '回書商電話' in n, n); T('盯著我會再排', items()['回書商電話']['next'] == MS(28, 16, 0), items()['回書商電話'])
 setclock(D(28, 15, 59, 57)); time.sleep(12); T('沒做完四點又叫', items()['回書商電話']['next'] == MS(28, 16, 30), items()['回書商電話']); shade(); shot('09-again')

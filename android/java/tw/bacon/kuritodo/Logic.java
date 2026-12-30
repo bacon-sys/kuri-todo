@@ -100,7 +100,7 @@ final class Logic {
         for (LocalTime q : new LocalTime[] {LocalTime.of(5, 30), LocalTime.of(6, 0), LocalTime.of(18, 30), LocalTime.of(22, 30)}) { long m = d.atTime(q).atZone(z).toInstant().toEpochMilli(); if (m > now) t = Math.min(t, m); }
         for (JSONObject i : open(s)) { long m = i.optLong("at"); if (m > now) t = Math.min(t, m); }
         long e = lastDone(s) + 60000;
-        return e > now ? Math.min(t, e) : t;
+        return e > now && e <= now + 60000 ? Math.min(t, e) : t;
     }
 
     static String clock(long t, ZoneId z) {
@@ -114,7 +114,7 @@ final class Logic {
     static String label(long t, long now, ZoneId z) { return day(t, now, z) + " " + clock(t, z); }
 
     /** 清單右邊的短時間。 */
-    static String brief(JSONObject i, long now, ZoneId z) { long t = i.optLong("at"); return t == 0 ? "" : t <= now ? "已過" : gap(t, now, z) == 0 ? clock(t, z) : day(t, now, z); }
+    static String brief(JSONObject i, long now, ZoneId z) { long t = i.optLong("at"); return t == 0 ? "" : t <= now ? "已過" : gap(t, now, z) == 0 ? clock(t, z).replace(" ", "") : day(t, now, z); }
 
     /** 今天要做的（含已過時的）有幾件。 */
     static int today(JSONObject s, long now, ZoneId z) { int n = 0; for (JSONObject i : open(s)) if (i.optLong("at") > 0 && gap(i.optLong("at"), now, z) <= 0) n++; return n; }

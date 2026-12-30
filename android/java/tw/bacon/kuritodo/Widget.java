@@ -65,6 +65,7 @@ public class Widget extends AppWidgetProvider {
             v.setInt(R.id.plate, "setBackgroundResource", clear ? card : R.drawable.none);
             v.setInt(R.id.list, "setBackgroundResource", card);
             boolean room = lines >= 3;
+            v.setViewVisibility(R.id.label, room || n == 0 ? View.VISIBLE : View.GONE);
             int max = room ? lines - 1 : lines;
             for (int i = 0; i < ROW.length; i++) {
                 boolean has = i < max && i < l.size(), hint = i == 0 && l.isEmpty();
@@ -119,5 +120,6 @@ public class Widget extends AppWidgetProvider {
         v.setTextColor(R.id.count, main);
     }
 
-    private static void face(RemoteViews v, JSONObject s, long now, ZoneId z, int n) { v.setImageViewResource(R.id.kuri, now - Logic.lastDone(s) < 60000 ? R.drawable.k_happy : Logic.asleep(now, z) ? R.drawable.k_nap : n == 0 ? R.drawable.k_wave : R.drawable.k_sit); }
+    private static boolean fresh(JSONObject s, long now) { long t = now - Logic.lastDone(s); return t >= 0 && t < 60000; }
+    private static void face(RemoteViews v, JSONObject s, long now, ZoneId z, int n) { v.setImageViewResource(R.id.kuri, fresh(s, now) ? R.drawable.k_happy : Logic.asleep(now, z) ? R.drawable.k_nap : n == 0 ? R.drawable.k_wave : R.drawable.k_sit); }
 }

@@ -11,8 +11,12 @@ def shot(n): time.sleep(1.2); open(f'shots/{n}.png', 'wb').write(sp.run(['adb', 
 def nodes():
     for _ in range(4):
         sh('uiautomator dump /sdcard/u.xml'); x = sp.run(['adb', 'exec-out', 'cat', '/sdcard/u.xml'], capture_output=True).stdout
-        try: return list(ET.fromstring(x).iter('node'))
-        except ET.ParseError: time.sleep(1)
+        try: l = list(ET.fromstring(x).iter('node'))
+        except ET.ParseError: time.sleep(1); continue
+        # 模擬器自己的桌面偶爾沒反應，跳出來的視窗會擋住畫面，先關掉
+        if not any("isn't responding" in (n.get('text') or '') and '栗子' not in n.get('text') for n in l): return l
+        for n in l:
+            if n.get('text') in ('Close app', 'Wait'): a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds'))); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(2); break
     return []
 def find(t, tries=8):
     for _ in range(tries):
@@ -45,7 +49,7 @@ def action(t):
     return tap(t)
 time.sleep(90); setclock(D(28, 10, 0)); sh('logcat -G 16M'); sh('logcat -b all -c'); say('時區', sh('date'))
 print(sp.run(['adb', 'install', '-r', 'android/out/kuri-todo.apk'], capture_output=True, text=True))
-app(); time.sleep(3); shot('01-hello'); T('第一次打開有打招呼', tap('好，時間到了提醒我')); shot('02-permission')
+sh('input keyevent 3'); time.sleep(8); nodes(); app(); time.sleep(4); nodes(); shot('01-hello'); T('第一次打開有打招呼', tap('好，時間到了提醒我')); shot('02-permission')
 T('跳出通知權限', tap('^Allow$|^允許$')); time.sleep(2); T('通知權限拿到', 'granted=true' in sh(f'dumpsys package {P} | grep POST_NOTIFICATIONS')); shot('03-empty')
 # 打字
 T('按新增', tap('^新增一件$')); time.sleep(1); T('鍵盤有出來', 'mInputShown=true' in sh('dumpsys input_method | grep mInputShown'), sh('dumpsys input_method | grep mInputShown')); shot('04-keyboard'); sh('input text Milk'); time.sleep(1); T('記下來', tap('^記下來$') and 'Milk' in items(), items())

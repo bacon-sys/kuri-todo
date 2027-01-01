@@ -26,4 +26,11 @@ C.finish(s, 'a', now); C.purge(s, now + 31 * C.DAY); eq(s.items.length, 2, '30 �
 eq(C.mend({ items: [{ id: '1', t: 'x' }, { id: '1', t: 'y' }, { t: 'z' }, null], set: { every: 7, words: ['a', 'a', 3] } }).items.length, 1, '壞資料'); eq(C.mend('x').items.length, 0, '不是物件');
 eq(C.quick(now).map(q => q.n).join(), '1 小時後,今天傍晚,今天晚上,明天早上', '快速鍵'); eq(C.quick(T('2026-12-30T21:00')).map(q => q.n).join(), '1 小時後,明天早上,明天傍晚', '晚上的快速鍵');
 const ic = C.ics({ id: 'x', t: '買菜, 很長很長很長很長很長很長很長很長很長很長很長很長的字', at: T('2026-12-31T08:00'), w: true }, now); eq(/DTSTART:20261231T000000Z/.test(ic), true, 'ics 時間'); eq(ic.split('\r\n').every(l => Buffer.byteLength(l) <= 75), true, 'ics 折行'); eq((ic.match(/BEGIN:VALARM/g) ?? []).length, 2, 'ics 兩次');
+// 一週
+eq(f(C.monday(now)), '12-28 00:00', '星期三的週一'); eq(f(C.monday(T('2027-01-03T23:59'))), '12-28 00:00', '星期日算這一週'); eq(f(C.monday(T('2027-01-04T00:00'))), '01-04 00:00', '星期一就是自己');
+const wk = { items: [{ id: 'a', c: 1, at: T('2026-12-28T00:00'), day: true, done: 0 }, { id: 'b', c: 2, at: T('2026-12-30T09:00'), done: 0 }, { id: 'c', c: 3, at: T('2026-12-30T00:00'), day: true, done: 0 }, { id: 'd', c: 4, at: T('2027-01-01T15:00'), done: T('2026-12-29T12:00') }, { id: 'e', c: 5, at: 0, done: 0 }, { id: 'f', c: 6, at: T('2027-01-01T08:00'), done: 0 }] };
+const day = t => { const r = C.onDay(wk, T(t), now); return r.open.map(i => i.id).join('') + '|' + r.done.map(i => i.id).join(''); };
+eq(day('2026-12-28T00:00'), '|', '過去的日子不留沒做的'); eq(day('2026-12-30T00:00'), 'acb|', '過期的跟著今天，排最上面'); eq(day('2026-12-29T00:00'), '|d', '瓜子留在做完那天'); eq(day('2027-01-01T00:00'), 'f|', '之後的日子');
+const nr = t => C.near(T(t)).map(q => q.n + f(q.at)).join(); eq(nr('2026-12-30T10:00'), '今天12-30 17:30,明天12-31 08:00', '今天、明天'); eq(nr('2026-12-30T18:00'), '今天12-30 20:00,明天12-31 08:00', '傍晚按今天'); eq(nr('2026-12-30T21:00'), '今天12-30 21:30,明天12-31 08:00', '晚上按今天'); eq(nr('2026-12-30T23:45'), '今天12-30 23:59,明天12-31 08:00', '快半夜'); eq(nr('2026-12-30T23:59'), '明天12-31 08:00', '來不及就不給今天');
+eq(C.parse('三點回電話', now).bare, true, '只說幾點'); eq(C.parse('明天三點回電話', now).bare, undefined, '有說哪天'); eq(C.mend({ set: { home: 'book' } }).set.home, 'book', '版面記得住'); eq(C.mend({ set: { home: 'x' } }).set.home, undefined, '亂寫的版面');
 console.log(`${n - bad}/${n} 規則通過`); if (bad) process.exit(1);

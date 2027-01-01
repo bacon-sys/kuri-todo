@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="n_big">三天 4×4</string><string name="n_book">手帳 4×4</string><string name="n_wide">一天 4×2</string><string name="n_small">今明幾件 2×2</string><string name="n_line">一週 4×1</string>
+    <string name="d_big">一週日期，加上三天的待辦</string><string name="d_book">一格一天，看完整週</string><string name="d_wide">點日期換天，直接打勾</string><string name="d_small">今天、明天各有幾件</string><string name="d_line">點日期打開那一天</string>
+</resources>

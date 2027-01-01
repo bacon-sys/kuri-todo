@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         String go = i.getStringExtra("go"), t = Intent.ACTION_SEND.equals(i.getAction()) ? i.getStringExtra(Intent.EXTRA_TEXT) : null;
         if (Intent.ACTION_SEND.equals(i.getAction()) && t == null) t = i.getStringExtra(Intent.EXTRA_SUBJECT);
         String share = t;
-        Runnable r = share != null ? () -> { js("kuriShare(" + JSONObject.quote(share) + ")"); type(); } : "new".equals(go) ? () -> { js("kuriNew()"); type(); } : "voice".equals(go) ? this::talk : null;
+        Runnable r = share != null ? () -> { js("kuriShare(" + JSONObject.quote(share) + ")"); type(); } : go != null && go.startsWith("new") ? () -> { js("kuriNew(" + JSONObject.quote(go.substring(3)) + ")"); type(); } : go != null && go.startsWith("day") ? () -> js("kuriDay(" + JSONObject.quote(go.substring(3)) + ")") : "voice".equals(go) ? this::talk : null;
         if (r == null) return;
         if (ready) r.run(); else first = r;
     }
@@ -139,7 +139,7 @@ public class MainActivity extends Activity {
         /** 請系統把小工具放到主畫面；桌面不支援就回 false。 */
         @JavascriptInterface public boolean pin(String kind) {
             AppWidgetManager m = getSystemService(AppWidgetManager.class);
-            return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(MainActivity.this, "small".equals(kind) ? WidgetSmall.class : "line".equals(kind) ? WidgetLine.class : Widget.class), null, null);
+            return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(MainActivity.this, Skin.kind(kind)), null, null);
         }
         /** Google Tasks：分享版回空字串，畫面上就不會出現。 */
         @JavascriptInterface public String google() { return Sync.status(MainActivity.this); }

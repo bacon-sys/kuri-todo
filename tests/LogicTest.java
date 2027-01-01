@@ -16,6 +16,10 @@ public class LogicTest {
         eq(Logic.restore(s, "b", now, Z), true, "放回"); eq(Logic.item(s, "b").optLong("next"), T("2026-12-30T15:00"), "放回再提醒"); eq(Logic.today(s, now, Z), 2, "今天幾件");
         eq(Logic.clock(T("2026-12-30T15:05"), Z), "下午 3:05", "時間"); eq(Logic.label(T("2026-12-31T00:00"), now, Z), "明天 凌晨 12:00", "午夜"); eq(Logic.brief(Logic.item(s, "a"), T("2026-12-30T12:00"), Z), "已過", "已過"); eq(Logic.brief(Logic.item(s, "m"), now, Z), "明天", "明天");
         eq(Logic.night(s, T("2026-12-30T18:30"), Z), true, "夜燈"); eq(Logic.night(s, now, Z), false, "白天"); eq(Logic.nextLook(new JSONObject(), now, Z), T("2026-12-30T18:30"), "換光線"); eq(Logic.next(new JSONObject()), 0, "空的");
+        JSONObject w = new JSONObject("{\"items\":[{\"id\":\"a\",\"t\":\"a\",\"c\":1,\"at\":" + T("2026-12-28T00:00") + ",\"day\":true},{\"id\":\"b\",\"t\":\"b\",\"c\":2,\"at\":" + T("2026-12-30T09:00") + "},{\"id\":\"c\",\"t\":\"c\",\"c\":3,\"at\":" + T("2026-12-30T00:00") + ",\"day\":true},{\"id\":\"d\",\"t\":\"d\",\"c\":4,\"at\":" + T("2027-01-01T15:00") + ",\"done\":" + T("2026-12-29T12:00") + "},{\"id\":\"e\",\"t\":\"e\",\"c\":5,\"at\":0},{\"id\":\"f\",\"t\":\"f\",\"c\":6,\"at\":" + T("2027-01-01T08:00") + "}]}");
+        String[][] days = {{"2026-12-28", ""}, {"2026-12-30", "acb"}, {"2027-01-01", "f"}};
+        for (String[] q : days) { StringBuilder o = new StringBuilder(); for (JSONObject i : Logic.onDay(w, LocalDate.parse(q[0]), now, Z)) o.append(i.optString("id")); eq(o.toString(), q[1], "一天 " + q[0]); }
+        eq(Logic.didOn(w, LocalDate.parse("2026-12-29"), Z), true, "那天有瓜子"); eq(Logic.free(w), 1, "有空再做"); eq(Logic.monday(LocalDate.parse("2027-01-03")).toString(), "2026-12-28", "週日算這一週"); eq(Logic.monday(LocalDate.parse("2027-01-04")).toString(), "2027-01-04", "週一");
         System.out.println((n - bad) + "/" + n + " 手機端規則通過"); if (bad > 0) System.exit(1);
     }
 }

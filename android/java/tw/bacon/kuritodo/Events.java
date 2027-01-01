@@ -20,7 +20,7 @@ import org.json.JSONObject;
 
 /** 鬧鐘、開機、通知按鈕、小工具打勾，全部進到這裡。 */
 public class Events extends BroadcastReceiver {
-    static final String RING = "tw.bacon.kuritodo.RING", LOOK = "tw.bacon.kuritodo.LOOK", DONE = "tw.bacon.kuritodo.DONE", LATER = "tw.bacon.kuritodo.LATER", UNDO = "tw.bacon.kuritodo.UNDO";
+    static final String RING = "tw.bacon.kuritodo.RING", LOOK = "tw.bacon.kuritodo.LOOK", DONE = "tw.bacon.kuritodo.DONE", LATER = "tw.bacon.kuritodo.LATER", UNDO = "tw.bacon.kuritodo.UNDO", PICK = "tw.bacon.kuritodo.PICK";
     private static final int NOTE = 1, DID = 2, DAY = 3;
 
     @Override public void onReceive(Context c, Intent i) {
@@ -38,6 +38,10 @@ public class Events extends BroadcastReceiver {
                 Store.edit(c, q -> Logic.restore(q, id, now, z));
                 manager(c).cancel(id, DID);
                 break;
+            case PICK:
+                Skin.pick(c, id);
+                refresh(c);
+                return;
             case LATER:
                 Store.edit(c, q -> Logic.snooze(q, id, now / 60000 * 60000 + 30 * 60000L));
                 manager(c).cancel(id, NOTE);

@@ -101,6 +101,19 @@ final class Logic {
     /** 過了沒：只有日期的事，當天都不算過。 */
     static boolean past(JSONObject i, long now, ZoneId z) { long t = i.optLong("at"); return t > 0 && (i.optBoolean("day") ? gap(t, now, z) < 0 : t <= now); }
 
+    // ---- 一週（從星期一開始） ----
+    static LocalDate today(long now, ZoneId z) { return at(now, z).toLocalDate(); }
+    static LocalDate monday(LocalDate d) { return d.minusDays(d.getDayOfWeek().getValue() - 1); }
+    /** 這一天還沒做的。過了日期還沒做的，全部跟著今天走。 */
+    static List<JSONObject> onDay(JSONObject s, LocalDate d, long now, ZoneId z) {
+        List<JSONObject> l = new ArrayList<>();
+        LocalDate t = today(now, z);
+        for (JSONObject i : open(s)) if (i.optLong("at") > 0) { LocalDate q = today(i.optLong("at"), z); if ((q.isBefore(t) ? t : q).equals(d)) l.add(i); }
+        return l;
+    }
+    static boolean didOn(JSONObject s, LocalDate d, ZoneId z) { for (JSONObject i : items(s)) if (i.optLong("done") > 0 && today(i.optLong("done"), z).equals(d)) return true; return false; }
+    static int free(JSONObject s) { int n = 0; for (JSONObject i : open(s)) if (i.optLong("at") == 0) n++; return n; }
+
     static boolean night(JSONObject s, long now, ZoneId z) {
         String k = set(s).optString("theme", "auto");
         if (!"auto".equals(k)) return "night".equals(k);

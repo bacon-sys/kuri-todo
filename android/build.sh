@@ -9,9 +9,10 @@ rm -rf $W; mkdir -p $W/assets/web $W/gen $W/cls $W/dex; cp ../web/*.{html,css,js
 cp AndroidManifest.xml $W/; SRC="java plain/java"; MORE=()
 if [ "$F" != plain ]; then
   SRC="java bacon/java"; cp -r bacon/res $W/res2
-  sed -i -e 's#<!-- 沒有網路權限.*-->#<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>#' -e 's#</application>#<service android:name=".SyncJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/></application>#' $W/AndroidManifest.xml
+  sed -i -e 's#<!-- 沒有網路權限.*-->#<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>#' $W/AndroidManifest.xml
+  sed -i "s#</application>#$(tr -d '\n' < bacon/manifest.xml)</application>#" $W/AndroidManifest.xml
   if [ "$F" = bacontest ]; then sed -i 's#https://script.google.com/#http://127.0.0.1:8787/#' $W/res2/values/gate.xml; sed -i 's#<application #<application android:usesCleartextTraffic="true" #' $W/AndroidManifest.xml; fi
-  "$BT/aapt2" compile --dir $W/res2 -o $W/res2.zip; MORE=($W/res2.zip)
+  "$BT/aapt2" compile --dir $W/res2 -o $W/res2.zip; MORE=(-R $W/res2.zip)
 fi
 "$BT/aapt2" link -o $W/base.apk -I "$JAR" --manifest $W/AndroidManifest.xml -A $W/assets --java $W/gen --min-sdk-version 26 --target-sdk-version 34 --version-code "$CODE" --version-name "1.$CODE" --auto-add-overlay $W/res.zip "${MORE[@]}"
 javac -encoding UTF-8 -nowarn -source 11 -target 11 -cp "$JAR" -d $W/cls $(find $SRC $W/gen -name '*.java')

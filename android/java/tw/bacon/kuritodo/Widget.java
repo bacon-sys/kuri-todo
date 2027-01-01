@@ -21,7 +21,7 @@ public class Widget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { Events.refresh(c); }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { m.updateAppWidget(id, view(c, m, id)); }
 
-    private static final Class<?>[] KINDS = {Widget.class, WidgetSmall.class, WidgetLine.class};
+    private static final Class<?>[] KINDS = Skin.KINDS;
     private static int[] ids(Context c, Class<?> k) { return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, k)); }
     static boolean any(Context c) { for (Class<?> k : KINDS) if (ids(c, k).length > 0) return true; return false; }
     static void all(Context c) { AppWidgetManager m = AppWidgetManager.getInstance(c); for (Class<?> k : KINDS) for (int id : ids(c, k)) m.updateAppWidget(id, view(c, m, id)); }
@@ -30,6 +30,8 @@ public class Widget extends AppWidgetProvider {
 
     private static RemoteViews view(Context c, AppWidgetManager m, int id) {
         JSONObject s = Store.read(c);
+        RemoteViews own = Skin.view(c, s, m, id);
+        if (own != null) return own;
         if (Build.VERSION.SDK_INT >= 31) {
             Map<SizeF, RemoteViews> v = new LinkedHashMap<>();
             v.put(new SizeF(100, 40), fill(c, s, R.layout.w_mini, 0));

@@ -22,6 +22,7 @@ const mend = o => {
   if ([15, 30, 60].includes(+q.every)) s.set.every = +q.every;
   for (const k of ['from', 'to', 'am', 'eve', 'pm', 'dig']) if (isT(q[k])) s.set[k] = q[k];
   if (['wood', 'clear'].includes(q.widget)) s.set.widget = q.widget;
+  if (['strip', 'book'].includes(q.home)) s.set.home = q.home;
   if (Array.isArray(q.words)) s.set.words = [...new Set(q.words.filter(w => typeof w === 'string' && w.trim()).map(w => w.trim().slice(0, 10)))].slice(0, 8);
   if (Array.isArray(o.gl)) s.gl = o.gl.filter(l => l && str(l.id, 200) && typeof l.name === 'string').map(l => ({ id: str(l.id, 200), name: str(l.name, 100) })).slice(0, 50);
   if (str(o.glast, 200)) s.glast = str(o.glast, 200); if (str(o.dig, 10)) s.dig = str(o.dig, 10);
@@ -70,6 +71,7 @@ const parse = (text, now, set = SET) => {
   if ((m = cut('(\\d{1,2}):(\\d{2})', (x, a, b) => !/[\d:]/.test(a) && !/[\d:]/.test(b) && +x[1] < 24 && +x[2] < 60))) { h = +m[1]; mi = +m[2]; exact = /^0/.test(m[1]); }
   else if ((m = cut(N + '\\s*點(?:(半)|' + N + '分?|整|鐘)?', (x, a, b) => !/[心數滴子頭]/.test(b) && num(x[1]) < 25 && !(x[0] === '一點' && per === null && plus === null)))) { h = num(m[1]); mi = m[2] ? 30 : m[3] ? num(m[3]) : 0; if (mi > 59) mi = 0; if (h === 24) { h = 0; plus = (plus ?? 0) + 1; } }
   if (plus === null && per === null && h === null) return { t: text.trim(), at: 0 };
+  const bare = plus === null; // 只說了幾點，沒說哪一天
 
   if (h === null) {
     const base = { dawn: 300, late: 1440, am: hm(set.am), noon: 720, pm: 900, eve: hm(set.eve), night: hm(set.pm) }[per];
@@ -89,7 +91,7 @@ const parse = (text, now, set = SET) => {
     if (at <= now && plus === null) at = on(now, 1, h * 60 + mi);
     if (at <= now && fix) at = on(now, plus + 7, h * 60 + mi);
   }
-  return at <= now ? out(at, { past: true }) : out(at);
+  return at <= now ? out(at, { past: true }) : bare ? out(at, { bare }) : out(at);
 };
 
 // ---- 顯示 ----
@@ -101,6 +103,13 @@ const quick = (now, set = SET) => [
   { n: '1 小時後', at: Math.floor((now + 60 * MIN) / MIN) * MIN }, { n: '今天傍晚', at: on(now, 0, hm(set.eve)) }, { n: '今天晚上', at: on(now, 0, hm(set.pm)) },
   { n: '明天早上', at: on(now, 1, hm(set.am)) }, { n: '明天傍晚', at: on(now, 1, hm(set.eve)) },
 ].filter(q => q.at > now + 10 * MIN).slice(0, 4);
+
+// ---- 一週（從星期一開始） ----
+const monday = t => on(t, -((new Date(t).getDay() + 6) % 7), 0);
+/** 這一天要看到的：沒做的照時間；過了日期還沒做的，全部跟著今天走；做完的留在做完的那一天。 */
+const onDay = (s, d, now) => ({ open: open(s).filter(i => i.at && gap(Math.max(i.at, +day0(now)), d) === 0), done: s.items.filter(i => i.done && gap(i.done, d) === 0).sort((a, b) => a.done - b.done) });
+/** 今天、明天兩顆按鈕：今天挑下一個合適的時刻，明天是早上。 */
+const near = (now, set = SET) => { const e = on(now, 0, 1439), a = [hm(set.eve), hm(set.pm)].map(m => on(now, 0, m)).find(t => t > now + 20 * MIN) ?? Math.min(e, Math.floor((now + 30 * MIN) / MIN) * MIN); return [...(a > now + MIN ? [{ n: '今天', at: a }] : []), { n: '明天', at: on(now, 1, hm(set.am)) }]; };
 
 // ---- 清單 ----
 const order = (a, b) => (a.at || Infinity) - (b.at || Infinity) || a.c - b.c;
@@ -128,5 +137,5 @@ const ics = (i, now) => {
   const alarm = m => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + e(i.t), `TRIGGER:PT${m}M`, 'END:VALARM'];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bacon//Kuri Todo//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${i.id}@kuri-todo`, 'DTSTAMP:' + u(now), 'DTSTART:' + u(i.at), 'DTEND:' + u(i.at + 15 * MIN), 'SUMMARY:' + e(i.t), 'DESCRIPTION:' + e('栗子幫你記的'), ...alarm(0), ...(i.w ? alarm(30) : []), 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 };
-root.Core = { MIN, DAY, JAR, KEEP, SET, WD, fresh, mend, parse, clock, dayName, label, quick, open, past, groups, put, finish, restore, purge, total, jar, doneOn, follow, due, snooze, ics, gap, on, hm, inQuiet, isT };
+root.Core = { MIN, DAY, JAR, KEEP, SET, WD, fresh, mend, parse, clock, dayName, label, quick, open, past, groups, put, finish, restore, purge, total, jar, doneOn, follow, due, snooze, ics, gap, on, hm, monday, onDay, near, inQuiet, isT };
 })(typeof module !== 'undefined' ? module.exports : self);

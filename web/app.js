@@ -172,7 +172,7 @@ const local = t => { const d = new Date(t), p = n => String(n).padStart(2, '0');
 const head = t => `<div class="row"><h2 class="grow" style="font-size:24px">${t}</h2><button class="x" data-a="close" aria-label="關閉">×</button></div>`;
 const SHEET = {
   item() { const q = sheet; if (mine) return `${head(q.id ? '修改這件事' : '交給栗子')}<textarea id="t" maxlength="${q.g ? 1024 : 200}" enterkeyhint="done" aria-label="要做什麼" aria-describedby="err" placeholder="例如：明天三點打電話">${esc(q.t)}</textarea><div id="more">${more()}</div>
-    <p class="err" id="err" aria-live="polite"></p><div class="btns ${q.id && !q.g ? 'wide' : ''}">${q.id && !q.g ? '<button class="btn red" data-a="del">刪除</button>' : ''}<button class="btn" data-a="ok">${q.id ? '儲存' : '記下來'}</button></div>`; return `${head(q.id ? '修改這件事' : '交給栗子')}<textarea id="t" maxlength="${q.g ? 1024 : 200}" enterkeyhint="done" aria-label="要做什麼" aria-describedby="err" placeholder="例如：明天三點打電話給書商">${esc(q.t)}</textarea><div id="more" style="display:grid;gap:13px">${more()}</div>
+    <p class="err" id="err" aria-live="polite"></p><div class="btns ${q.id ? 'wide' : ''}">${q.id ? '<button class="btn red" data-a="del">刪除</button>' : ''}<button class="btn" data-a="ok">${q.id ? '儲存' : '記下來'}</button></div>`; return `${head(q.id ? '修改這件事' : '交給栗子')}<textarea id="t" maxlength="${q.g ? 1024 : 200}" enterkeyhint="done" aria-label="要做什麼" aria-describedby="err" placeholder="例如：明天三點打電話給書商">${esc(q.t)}</textarea><div id="more" style="display:grid;gap:13px">${more()}</div>
     <p class="err" id="err" aria-live="polite"></p><div class="btns ${q.id && !q.g ? 'wide' : ''}">${q.id && !q.g ? '<button class="btn red" data-a="del">刪除</button>' : ''}<button class="btn" data-a="ok">${q.id ? '儲存' : '記下來'}</button></div>${q.id && q.at > now() && !native ? '<button class="link" data-a="cal-now">加到手機行事曆</button>' : ''}`; },
   ask() { return `${head(sheet.title)}<p>${sheet.text}</p><div class="btns"><button class="btn line" data-a="close">${sheet.no ?? '取消'}</button><button class="btn" data-a="yes">${sheet.yes}</button></div>`; },
   hello() { return `<div style="text-align:center;height:196px"><canvas id="face" style="transform:scale(.8);transform-origin:50% 0"></canvas></div><h2 style="text-align:center;font-size:26px">嗨，我是栗子，你的小祕書</h2><p style="text-align:center">想到什麼就交給我。寫「明天三點打電話」，我會自己抓時間。<br>做完打勾，就收一顆瓜子。</p><div class="btns"><button class="btn" data-a="hello">${native ? '好，時間到了提醒我' : '開始'}</button></div>`; },
@@ -187,7 +187,7 @@ const moreWeek = () => {
   ${q.own ? `<input type="datetime-local" id="own" value="${local(q.at || C.near(now(), s.set)[0].at)}" aria-label="提醒時間">` : ''}
   ${q.at && !q.day || can ? `<div class="pick flag">${q.at && !q.day ? `<button data-a="watch" role="switch" aria-checked="${!!q.w}">${ic('eye')}盯著我</button>` : ''}${can ? `<button data-a="also" role="switch" aria-checked="${!!q.list}">${ic('cal')}也存到 Google</button>` : ''}</div>` : ''}
   ${can && q.list ? `<div class="pick in">${lists().map(l => `<button data-a="list" data-v="${s.gl.indexOf(l)}" aria-pressed="${q.list === l.id}">${esc(listName(l.id))}</button>`).join('')}</div>` : ''}
-  ${q.g ? `<p class="soft small"><span class="tag">${esc(listName(q.g.list))}</span>　改了會同步；要刪除請到 Google Tasks</p>` : ''}`;
+  ${q.g ? `<p class="soft small"><span class="tag">${esc(listName(q.g.list))}</span>　修改和刪除，Google Tasks 會一起改</p>` : ''}`;
 };
 const more = () => { if (mine) return moreWeek(); const q = sheet, l = C.quick(now(), s.set); return `${when(q)}<div class="pick">${l.map((x, i) => `<button data-a="at" data-v="${x.at}" aria-pressed="${!q.own && q.at === x.at}">${x.n}</button>`).join('')}<button data-a="own" aria-pressed="${!!q.own}">自己選</button><button data-a="at" data-v="0" aria-pressed="${!q.at && !q.own}">${q.g ? '不訂日期' : '不提醒'}</button></div>
   ${q.own ? `<input type="datetime-local" id="own" value="${local(q.at || C.quick(now(), s.set)[0].at)}" aria-label="提醒時間">` : ''}${q.at && !q.day ? `<button class="set first" data-a="watch" role="switch" aria-checked="${!!q.w}" style="min-height:52px"><span style="line-height:1.35">盯著我<br><span class="soft small">${native ? `沒做完，每 ${s.set.every} 分鐘再叫一次` : '重要的事，行事曆會提醒兩次'}</span></span><span class="sw"></span></button>` : ''}${also(q)}`; };
@@ -242,7 +242,12 @@ const DO = {
     setMood({ pose: fresh ? 4 : 0, say: i.at > now() && !i.day ? `記好了，${esc(C.dayName(i.at, now()))} <span class="nb">${esc(C.clock(i.at))}</span>${native ? ' 叫你' : ''}。` : fresh ? '記好了，有空再做就好。' : '改好了。' });
     if (native && i.at > now() && !i.day) native.askNotify(); if (!native && i.at > now() && (fresh || q.at !== q.was)) toast(ios ? '要手機提醒你嗎？' : '網頁版不會跳提醒', () => calendar(i), '加到行事曆');
   },
-  del: () => { const n = s.items.findIndex(q => q.id === sheet.id), i = s.items[n]; close(); s.items.splice(n, 1); save(); render(); toast('刪掉了', () => { s.items.push(i); save(); render(); }); },
+  del: () => {
+    const id = sheet.id, g = sheet.g && google();
+    if (g?.on && g.v < 2) return openSheet({ type: 'ask', title: '先更新 Google 那端', text: '刪除 Google Tasks 的工作，要先把 Apps Script 換成新的程式。換好後回到這裡，到「設定」按「現在更新」就能刪。', yes: '知道了', no: '取消', go: () => {} });
+    close(); const i = C.remove(s, id, now()); save(); render(); toast(i.g ? '刪掉了，Google 也會一起刪' : '刪掉了', () => { C.unremove(s, i, now()); save(); render(); });
+    if (i.g) setTimeout(() => { load(); save(); }, 8000); // 過了能復原的時間，才送去 Google
+  },
   'cal-now': () => { const i = s.items.find(q => q.id === sheet.id); close(); calendar(i); },
   close, undo: () => { const f = back; $('#toast').classList.remove('on'); back = null; f?.(); }, yes: () => { const f = sheet.go; close(); f(); },
   hello: () => { s.started = true; close(); save(); render(); native?.askNotify(); if (!native) navigator.storage?.persist?.(); },

@@ -1,5 +1,7 @@
 // 栗子待辦的 Google Tasks 窗口。
-// 會做的事：讀未完成的工作、打勾、改標題或日期、新增。沒有刪除的功能。
+// 會做的事：讀未完成的工作、打勾、改標題或日期、新增、刪除你在手機上按了刪除的那一件。
+// 第 2 版（2027-01-01）：可以刪除。
+const VERSION = 2;
 
 /** 第一次請執行這個：確認讀得到，並顯示要填進手機的密碼。 */
 function start() {
@@ -38,7 +40,7 @@ function work_(q) {
   try {
     const lists = lists_(), did = {}, lost = {}, bad = {};
     for (const o of q.ops || []) {
-      try { did[o.id] = o.g ? change_(o) : add_(o, lists); }
+      try { did[o.id] = o.del ? remove_(o) : o.g ? change_(o) : add_(o, lists); }
       catch (x) { if (gone_(x)) lost[o.id] = 1; else bad[o.id] = String(x && x.message || x).slice(0, 200); }
     }
     const r = pull_(lists), open = new Set(r.items.map(i => i.id)), gone = {};
@@ -50,7 +52,7 @@ function work_(q) {
         else if (t.status === 'completed') gone[id] = t.completed ? Date.parse(t.completed) : Date.now();
       } catch (x) { if (gone_(x)) gone[id] = 0; }
     }
-    return { ok: true, lists: r.lists, items: r.items, did: did, lost: lost, bad: bad, gone: gone };
+    return { ok: true, v: VERSION, lists: r.lists, items: r.items, did: did, lost: lost, bad: bad, gone: gone };
   } finally { lock.releaseLock(); }
 }
 
@@ -84,6 +86,22 @@ function change_(o) {
   if ('done' in o) { t.status = o.done ? 'completed' : 'needsAction'; if (!o.done) t.completed = null; }
   Tasks.Tasks.patch(t, o.list, o.g);
   return { id: o.g, list: o.list };
+}
+
+/** 只刪指定的那一件。別人指派的、底下還有子工作的不刪，免得連帶刪到別的。 */
+function remove_(o) {
+  const had = o.g ? null : JSON.parse(PropertiesService.getScriptProperties().getProperty('added') || '[]').find(x => x[0] === o.id);
+  const id = o.g || (had && had[1]), list = o.g ? o.list : had && had[2];
+  if (!id) return {}; // 還沒存進 Google 就刪了
+  if (Tasks.Tasks.get(list, id).assignmentInfo) throw new Error('這件是別人指派的，請到 Google Tasks 處理');
+  let page;
+  do {
+    const r = Tasks.Tasks.list(list, { showCompleted: false, maxResults: 100, pageToken: page });
+    if ((r.items || []).some(t => t.parent === id)) throw new Error('這件底下還有子工作，請到 Google Tasks 刪除');
+    page = r.nextPageToken;
+  } while (page);
+  Tasks.Tasks.remove(list, id);
+  return { id: id, list: list };
 }
 
 /** 手機沒收到回覆會再送一次，記住最近新增過的，才不會變成兩件。 */

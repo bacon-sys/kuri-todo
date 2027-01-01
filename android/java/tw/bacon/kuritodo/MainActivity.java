@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
     static void changed() { MainActivity a = now.get(); if (a != null && a.front) a.js("window.kuriReload&&kuriReload()"); }
 
     @Override protected void onResume() { super.onResume(); front = true; web.onResume(); js("window.kuriReload&&kuriReload()"); Sync.opened(getApplicationContext()); }
-    @Override protected void onPause() { front = false; web.onPause(); super.onPause(); }
+    @Override protected void onPause() { front = false; web.onPause(); super.onPause(); Sync.soon(getApplicationContext()); }
     @Override protected void onDestroy() { if (now.get() == this) now = new WeakReference<>(null); WebView w = web; web = null; w.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.kuriBack?kuriBack():false", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
 

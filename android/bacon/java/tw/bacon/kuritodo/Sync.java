@@ -35,7 +35,7 @@ final class Sync {
 
     private static SharedPreferences box(Context c) { return c.getSharedPreferences("google", Context.MODE_PRIVATE); }
     static boolean on(Context c) { return box(c).contains("url"); }
-    static String status(Context c) { SharedPreferences b = box(c); try { return new JSONObject().put("on", on(c)).put("last", b.getLong("last", 0)).put("err", b.getString("err", "")).toString(); } catch (JSONException e) { return ""; } }
+    static String status(Context c) { SharedPreferences b = box(c); try { return new JSONObject().put("on", on(c)).put("last", b.getLong("last", 0)).put("err", b.getString("err", "")).put("v", b.getInt("v", 1)).toString(); } catch (JSONException e) { return ""; } }
 
     /** 先試連一次，成功才記住。 */
     static void link(Context c, String url, String key, Consumer<String> then) {
@@ -66,11 +66,16 @@ final class Sync {
     }
     /** App 沒開時的打勾：有網路就送，沒網路等有了再送。 */
     static void soon(Context c) {
-        if (on(c) && Merge.pending(Store.read(c), ZoneId.systemDefault())) c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(SOON, new ComponentName(c, SyncJob.class)).setMinimumLatency(500).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
+        if (!on(c)) return;
+        JSONObject s = Store.read(c);
+        long now = System.currentTimeMillis();
+        ZoneId z = ZoneId.systemDefault();
+        // 剛按刪除就離開 App：等過了復原的時間再送
+        if (Merge.pending(s, z, now + Merge.UNDO)) c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(SOON, new ComponentName(c, SyncJob.class)).setMinimumLatency(Merge.pending(s, z, now) ? 500 : Merge.UNDO + 1000).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
     }
 
     /** App 開著時：存了東西有變就送。 */
-    static void changed(Context c) { if (on(c) && Merge.pending(Store.read(c), ZoneId.systemDefault())) now(c, e -> { if (!e.isEmpty()) soon(c); }); }
+    static void changed(Context c) { if (on(c) && Merge.pending(Store.read(c), ZoneId.systemDefault(), System.currentTimeMillis())) now(c, e -> { if (!e.isEmpty()) soon(c); }); }
     /** 打開 App：剛更新過就不用再問。 */
     static void opened(Context c) { plan(c); if (on(c) && Math.abs(System.currentTimeMillis() - box(c).getLong("last", 0)) > 60000) now(c, e -> { }); }
 
@@ -90,12 +95,13 @@ final class Sync {
         if (url == null) return "";
         ZoneId z = ZoneId.systemDefault();
         try {
-            JSONObject ask = Merge.ask(Store.read(c), z);
+            JSONObject ask = Merge.ask(Store.read(c), z, System.currentTimeMillis());
             JSONObject r = new JSONObject(post(c, url, ask.put("k", key).toString()));
             if (!r.optBoolean("ok")) err = "key".equals(r.optString("error")) ? "密碼不對，請再核對一次" : "Google 說：" + r.optString("error");
             else {
                 JSONObject done = Store.edit(c, s -> { if (!url.equals(box(c).getString("url", null))) return false; try { Merge.apply(s, ask, r, System.currentTimeMillis(), z); } catch (JSONException e) { throw new IllegalStateException(e); } return true; });
                 if (done == null) return "沒有存成功，這支手機可能沒有空間了";
+                box(c).edit().putInt("v", r.optInt("v", 1)).commit();
                 JSONObject bad = r.optJSONObject("bad");
                 if (bad != null && bad.length() > 0) err = "有 " + bad.length() + " 件沒有傳成功：" + bad.optString(bad.keys().next());
             }

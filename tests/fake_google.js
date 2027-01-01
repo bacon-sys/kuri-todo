@@ -10,6 +10,7 @@ const make = (from = 0) => {
       list: (l, o) => { const a = L(l).items.filter(t => !t.deleted && (o.showCompleted !== false || t.status !== 'completed')), s = +(o.pageToken || 0), n = Math.min(o.maxResults, 3), p = a.slice(s, s + n); return { ...(p.length && { items: clone(p) }), ...(s + n < a.length && { nextPageToken: String(s + n) }) }; },
       get: (l, id) => clone(find(l, id)),
       patch: (c, l, id) => { const t = find(l, id); for (const k in c) if (c[k] === null) delete t[k]; else t[k] = c[k]; if (c.status === 'completed') t.completed = new Date().toISOString(); if (c.status === 'needsAction') delete t.completed; return clone(t); },
+      remove: (l, id) => { find(l, id); L(l).items = L(l).items.filter(t => t.id !== id); },
       insert: (c, l) => { const t = { id: 'T' + ++seq + '_x-Y', status: 'needsAction', ...c }; L(l).items.unshift(t); return clone(t); },
     },
   };

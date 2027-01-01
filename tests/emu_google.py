@@ -40,6 +40,8 @@ week('35h-mid', 'mid'); tap('^12/29 星期二'); time.sleep(2); T('小工具打�
 ctl(done='Someday'); ctl(name=['Plan', 'Plan B']); ctl(add=['School Tasks', 'Extra', '2026-12-29']); sh(f'cmd jobscheduler run -f {P} 1'); T('背景更新：改名、新增、做完', wait(lambda: 'Plan B' in items() and 'Extra' in items() and items()['Someday']['done'] > 0), items()); T('改名不會多一件', 'Plan' not in items())
 # 新增也存到 Google
 app(); tap('^新增一件$'); time.sleep(1); sh('input text Stamp'); time.sleep(1); tap('也存到 Google'); time.sleep(1); shot('36-also'); tap('^Home$'); tap('^記下來$'); T('新增也到 Google', wait(lambda: far('Stamp')), ctl()); T('不會變兩件', wait(lambda: items()['Stamp']['g']['id'] == far('Stamp')['id']) and len([k for k in state()['items'] if k['t'] == 'Stamp']) == 1, state()['items'])
+# 刪除
+ctl(add=['School Tasks', 'Typo', '2026-12-28']); sh('input keyevent 3'); app(); sh(f'cmd jobscheduler run -f {P} 1'); wait(lambda: 'Typo' in items()); app(); tap('^Typo'); time.sleep(1.5); shot('36b-edit'); T('按刪除', tap('^刪除$')); T('馬上看不到，還能復原', not find('^完成：Typo', 1) and far('Typo')); tap('^復原$', 2); T('復原了', 'gone' not in items().get('Typo', {'gone': 1})); tap('^Typo'); time.sleep(1.5); tap('^刪除$'); shot('36c-deleted'); T('過一會兒 Google 也刪掉', wait(lambda: not far('Typo')), ctl()); T('手機也清掉，別的都在', wait(lambda: 'Typo' not in items()) and 'Plan B' in items(), items())
 # 沒網路時打勾，恢復後補送
 sh('input keyevent 3'); fake.terminate(); fake.wait(); app(); sh('input swipe 500 700 500 2000 200'); time.sleep(1); T('連不上時照樣打勾', tap('^完成：Extra') and items()['Extra']['done'] > 0); time.sleep(3); T('連不上不會掉資料', items()['Extra']['g']['done'] == 0 and 'Plan B' in items(), items())
 fake = sp.Popen(['node', 'tests/fake_google.js', '8787', '100']); time.sleep(2)

@@ -84,7 +84,7 @@ public class Events extends BroadcastReceiver {
         if (t == 0) m.cancel(p);
         else if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, p);
         else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, p);
-        for (StatusBarNotification n : manager(c).getActiveNotifications()) if (n.getId() == NOTE && n.getTag() != null) { JSONObject i = Logic.item(s, n.getTag()); if (i == null || i.optLong("done") > 0) manager(c).cancel(n.getTag(), NOTE); }
+        for (StatusBarNotification n : manager(c).getActiveNotifications()) if (n.getId() == NOTE && n.getTag() != null) { JSONObject i = Logic.item(s, n.getTag()); if (i == null || i.optLong("done") > 0 || i.optLong("gone") > 0) manager(c).cancel(n.getTag(), NOTE); }
         if (Logic.days(s, now, ZoneId.systemDefault(), false).isEmpty()) manager(c).cancel("day", DAY);
         if (Widget.any(c)) {
             // 不叫醒手機，但亮著的時候要準時換樣子

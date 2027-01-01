@@ -34,7 +34,7 @@ final class Logic {
     /** 還沒做的：有時間的照時間，沒時間的放後面、先記的在前。 */
     static List<JSONObject> open(JSONObject s) {
         List<JSONObject> l = new ArrayList<>();
-        for (JSONObject i : items(s)) if (i.optLong("done") == 0) l.add(i);
+        for (JSONObject i : items(s)) if (i.optLong("done") == 0 && i.optLong("gone") == 0) l.add(i);
         l.sort((a, b) -> { long x = a.optLong("at"), y = b.optLong("at"); return x == y ? Long.compare(a.optLong("c"), b.optLong("c")) : x == 0 ? 1 : y == 0 ? -1 : Long.compare(x, y); });
         return l;
     }
@@ -44,7 +44,7 @@ final class Logic {
 
     static boolean finish(JSONObject s, String id, long now) {
         JSONObject i = item(s, id);
-        if (i == null || i.optLong("done") > 0) return false;
+        if (i == null || i.optLong("done") > 0 || i.optLong("gone") > 0) return false;
         put(i, "done", now); put(i, "next", 0);
         return true;
     }
@@ -57,7 +57,7 @@ final class Logic {
         return true;
     }
 
-    static boolean snooze(JSONObject s, String id, long t) { JSONObject i = item(s, id); if (i == null || i.optLong("done") > 0) return false; put(i, "next", t); return true; }
+    static boolean snooze(JSONObject s, String id, long t) { JSONObject i = item(s, id); if (i == null || i.optLong("done") > 0 || i.optLong("gone") > 0) return false; put(i, "next", t); return true; }
 
     private static void put(JSONObject o, String k, long v) { try { o.put(k, v); } catch (JSONException e) { throw new IllegalStateException(e); } }
 

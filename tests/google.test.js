@@ -11,5 +11,8 @@ r = g.post({ k, ops: [{ id: 'd', g: '', list: 'L1', t: '買米', due: '2027-01-0
 g.post({ k, ops: [{ id: 'a', g: 'G1-a_b', list: 'L0', done: 0 }] }); eq([g.by('事0').status, g.by('事0').completed], ['needsAction', undefined], '復原');
 r = g.post({ k, ops: [{ id: 'e', g: '', list: '不存在', t: 'x', due: '', done: 1 }] }); eq([r.did.e.list, g.by('x').status], ['L0', 'completed'], '清單不見就放第一個，記了就做完的也行');
 g.breakIt('Service unavailable'); eq(g.post({ k }), { ok: false, error: 'Service unavailable' }, 'Google 出錯時整包不給，手機才不會誤刪'); g.breakIt('');
-g.ctx.newPassword(); eq(/delete|remove\b|clear\(/i.test(require('fs').readFileSync(__dirname + '/../google/Code.gs', 'utf8').replace(/deleteProperty|t\.deleted/g, '')), false, '程式裡沒有刪除工作');
+g.add('School Tasks', '打錯的'); g.add('School Tasks', '別人指派', '', { assignmentInfo: { surfaceType: 'DOCUMENT' } }); g.add('School Tasks', '大工作'); g.add('School Tasks', '子工作', '', { parent: g.by('大工作').id }); const gid = t => g.by(t).id, size = g.lists[0].items.length;
+r = g.post({ k, ops: [{ id: 'p', g: gid('打錯的'), list: 'L0', del: 1 }, { id: 'q', g: gid('別人指派'), list: 'L0', del: 1 }, { id: 'r', g: gid('大工作'), list: 'L0', del: 1 }, { id: 's', g: 'nope', list: 'L0', del: 1 }, { id: 'd', list: 'L1', del: 1 }, { id: 'never', list: 'L1', del: 1 }] });
+eq([r.v, g.by('打錯的'), g.lists[0].items.length, Object.keys(r.bad), r.lost, g.by('買米'), r.did.never], [2, undefined, size - 1, ['q', 'r'], { s: 1 }, undefined, {}], '只刪指定那件；指派的、有子工作的不刪');
+g.ctx.newPassword(); eq(/Tasklists\.(?!list)|Tasks\.(clear|move)|delete\(/i.test(require('fs').readFileSync(__dirname + '/../google/Code.gs', 'utf8').replace(/deleteProperty|t\.deleted/g, '')), false, '不會動到整個清單');
 console.log(`${n - bad}/${n} Google 窗口通過`); process.exit(bad ? 1 : 0);

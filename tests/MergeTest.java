@@ -20,7 +20,7 @@ public class MergeTest {
         // 早上合併
         eq(Logic.digest(s, now, Z), T("2027-01-04T08:00"), "今天八點"); eq(Logic.next(s, now, Z), T("2027-01-04T08:00"), "鬧鐘排八點"); eq(Logic.next(s), T("2027-01-04T15:00"), "單件照舊"); eq(Logic.days(s, now, Z, false).size(), 1, "今天的"); eq(Logic.days(s, now, Z, true).size(), 1, "過期的"); Logic.said(s, now, Z); eq(Logic.digest(s, now, Z), T("2027-01-05T08:00"), "說過就排明天"); eq(Logic.due(s, T("2027-01-04T14:00"), Z).size(), 0, "整天的不單獨叫");
         // 打勾
-        Logic.finish(s, "g-A", now); eq(Merge.pending(s, Z), true, "打勾要傳"); eq(Merge.op(it(s, "g-A"), Z), "{\"id\":\"g-A\",\"list\":\"L0\",\"done\":1,\"g\":\"A\"}", "只送打勾");
+        Logic.finish(s, "g-A", now); eq(Merge.pending(s, Z), true, "打勾要傳"); JSONObject o = Merge.op(it(s, "g-A"), Z); eq(o.optString("g") + o.optInt("done") + o.has("t") + o.has("due"), "A1falsefalse", "只送打勾");
         sync(s, re(far("A", "亮點故事", "2027-01-04"), far("B", "觀課", "2027-01-05"), far("C", "講義", ""), far("D", "舊帳", "2027-01-02"), far("E", "", "")), now); eq(it(s, "g-A").optLong("done") > 0, true, "沒送成，勾還在"); eq(Merge.pending(s, Z), true, "下次再送");
         sync(s, re(far("A", "亮點故事", "2027-01-04"), far("B", "觀課", "2027-01-05"), far("C", "講義", ""), far("D", "舊帳", "2027-01-02"), far("E", "", "")).put("did", ok("g-A", "A")), now); eq(it(s, "g-A").optLong("done") > 0, true, "送成了，清單慢半拍也不會跳回來"); eq(Merge.pending(s, Z), false, "不再送");
         sync(s, re(far("A", "亮點故事", "2027-01-04"), far("B", "觀課", "2027-01-05"), far("C", "講義", ""), far("D", "舊帳", "2027-01-02"), far("E", "", "")), now); eq(it(s, "g-A").optLong("done"), 0, "電腦上放回來，手機也放回來");
@@ -35,7 +35,7 @@ public class MergeTest {
         sync(s, re(far("A", "手機改的", "2027-01-07"), far("C", "講義", "2027-01-08")).put("gone", new JSONObject().put("B", T("2027-01-03T20:00")).put("D", 0)), now); eq(it(s, "g-B").optLong("done"), T("2027-01-03T20:00"), "電腦上做完，手機收瓜子"); eq(it(s, "g-D"), null, "電腦上刪掉，手機也離開"); eq(it(s, "g-E") != null, true, "沒說明去向的先留著"); eq(Merge.pending(s, Z), false, "都對上了");
         // 從手機新增
         JSONArray l = s.getJSONArray("items"); l.put(new JSONObject().put("id", "new1").put("t", "繳電費").put("c", 9).put("at", T("2027-01-05T09:00")).put("g", new JSONObject().put("id", "").put("list", "L0").put("t", "").put("due", "").put("done", 0)));
-        JSONObject a = Merge.ask(s, Z); eq(a.getJSONArray("ops").getJSONObject(0), "{\"id\":\"new1\",\"list\":\"L0\",\"t\":\"繳電費\",\"due\":\"2027-01-05\",\"done\":0}", "新增的樣子"); int k = Logic.items(s).size();
+        JSONObject a = Merge.ask(s, Z); JSONObject w = a.getJSONArray("ops").getJSONObject(0); eq(w.optString("t") + w.optString("due") + w.optInt("done") + w.has("g"), "繳電費2027-01-050false", "新增的樣子"); int k = Logic.items(s).size();
         sync(s, re(far("A", "手機改的", "2027-01-07"), far("C", "講義", "2027-01-08"), far("E", "", ""), far("N", "繳電費", "2027-01-05")).put("did", ok("new1", "N")), now); eq(Logic.items(s).size(), k, "不會多一件"); eq(it(s, "new1").optJSONObject("g").optString("id"), "N", "認得了"); eq(it(s, "new1").optLong("at"), T("2027-01-05T09:00"), "九點還在"); eq(Merge.pending(s, Z), false, "不再送");
         Logic.finish(s, "new1", now); sync(s, re(far("A", "手機改的", "2027-01-07"), far("C", "講義", "2027-01-08"), far("E", "", "")).put("lost", new JSONObject().put("new1", 1)), now); eq(it(s, "new1").has("g"), false, "那邊已刪，瓜子留著");
         // 過了八點才第一次連

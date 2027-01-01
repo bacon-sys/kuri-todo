@@ -106,7 +106,7 @@ final class Skin {
             strip(v, false);
             v.removeAllViews(R.id.body);
             // 先讓每天都有一行，剩下的從選到的那天開始分
-            int left = h - 138, days = Math.max(1, Math.min(3, left / 57)), free = Math.max(0, (left - days * 57) / 30);
+            int left = h - 130, days = Math.max(1, Math.min(3, left / 58)), free = Math.max(0, (left - days * 58) / 30);
             for (int i = 0; i < days; i++) {
                 LocalDate q = d.plusDays(i);
                 List<JSONObject> x = at(q);

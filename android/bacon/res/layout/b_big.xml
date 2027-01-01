@@ -50,7 +50,7 @@
 <ImageView android:id="@+id/o7" android:layout_width="26dp" android:layout_height="9dp" android:scaleType="center" android:src="@drawable/dots1" android:layout_marginTop="2dp" android:importantForAccessibility="no"/>
 </LinearLayout>
 </LinearLayout>
-<LinearLayout android:id="@+id/body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical">
+<LinearLayout android:id="@+id/body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="3dp" android:orientation="vertical">
 <LinearLayout  android:layout_width="match_parent" android:layout_height="wrap_content">
 <TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="今天 1/4 星期一" android:textColor="#765330" android:textSize="13sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end"/>
 </LinearLayout>

@@ -12,6 +12,7 @@
 - `web/`：App 畫面，也是 iPhone 用的網頁版。`core.js` 是所有規則（句子裡的時間、提醒、瓜子）。
 - `android/`：外殼、通知、小工具。`Logic.java` 的規則要和 `core.js` 一致；`layouts.py`、`images.py` 產生小工具的版面和圖。
 - `android/bacon/`、`android/plain/`：兩版不同的地方。連網路的程式只在前者。
+- `android/bacon/layouts.py`：Bacon 版小工具的版面，改完要再執行一次。Bacon 版首頁是一週（日期條或手帳格子），小工具有五種。
 - `google/Code.gs`：Google 那端的窗口，只讀、打勾、改、新增，沒有刪除。
 - `tests/`：規則、畫面、模擬手機的測試。
 

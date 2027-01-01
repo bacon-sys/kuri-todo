@@ -42,7 +42,12 @@ def state():
 def setclock(t): sh(f"date {t:%m%d%H%M%Y.%S}"); time.sleep(2)
 
 sp.run(['adb', 'root']); time.sleep(4); sp.run(['adb', 'wait-for-device'])
-for c in ['settings put global auto_time 0', 'settings put global hide_error_dialogs 1', 'settings put global window_animation_scale 0', 'settings put global transition_animation_scale 0', 'settings put system time_12_24 24', 'settings put secure immersive_mode_confirmations confirmed', 'settings put secure show_ime_with_hard_keyboard 1', 'service call alarm 3 s16 Asia/Taipei', 'setprop persist.sys.timezone Asia/Taipei']: sh(c)
+for c in ['settings put global auto_time 0', 'settings put global hide_error_dialogs 1', 'settings put global window_animation_scale 0', 'settings put global transition_animation_scale 0', 'settings put system time_12_24 24', 'settings put secure immersive_mode_confirmations confirmed', 'settings put secure show_ime_with_hard_keyboard 1']: sh(c)
+def zone():
+    for _ in range(10):
+        if sh('date +%z') == '+0800': return
+        sh('service call alarm 3 s16 Asia/Taipei'); sh('setprop persist.sys.timezone Asia/Taipei'); time.sleep(3)
+zone()
 D = lambda d, h, m, s=0: dt.datetime(2026, 12, d, h, m, s)
 MS = lambda d, h, m: int(dt.datetime(2026, 12, d, h, m, tzinfo=dt.timezone(dt.timedelta(hours=8))).timestamp() * 1000)
 def notes(): return sh('dumpsys notification --noredact | grep -E "NotificationRecord|android.title=|android.text=" | grep -A2 bacon')
@@ -57,7 +62,7 @@ def action(t):
         l = [(n.get('text') or n.get('content-desc') or '', list(map(int, re.findall(r'\d+', n.get('bounds'))))) for n in nodes()]; y = [b[1] for x, b in l if re.search('回書商電話', x)]; e = [b for x, b in l if re.search('^(Expand|展開)', x)]
         if y and e: a, b, c, d = min(e, key=lambda q: abs(q[1] - y[-1])); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(1)
     return tap(t)
-time.sleep(90); setclock(D(28, 10, 0)); sh('logcat -G 16M'); sh('logcat -b all -c'); say('時區', sh('date'))
+time.sleep(90); zone(); setclock(D(28, 10, 0)); sh('logcat -G 16M'); sh('logcat -b all -c'); say('時區', sh('date'))
 print(sp.run(['adb', 'install', '-r', 'android/out/kuri-todo.apk'], capture_output=True, text=True))
 sh('input keyevent 3'); time.sleep(8); nodes(); app(); time.sleep(4); nodes(); shot('01-hello'); T('第一次打開有打招呼', tap('好，時間到了提醒我')); shot('02-permission')
 T('跳出通知權限', tap('^Allow$|^允許$')); time.sleep(2); T('通知權限拿到', 'granted=true' in sh(f'dumpsys package {P} | grep POST_NOTIFICATIONS')); shot('03-empty')

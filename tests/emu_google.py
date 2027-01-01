@@ -15,7 +15,10 @@ def prefs(): return sh(f'cat /data/data/{P}/shared_prefs/google.xml')
 def typein(p, t): tap(p, 4); time.sleep(1); sh(f"input text '{t}'"); time.sleep(1)
 key = '0123abcd456789ef'
 def form(url, k):
-    w = [(n.get('bounds'), n.get('class')) for n in nodes()]; e = [list(map(int, re.findall(r'\d+', b))) for b, c in w if 'EditText' in (c or '')]
+    for _ in range(8):
+        e = [list(map(int, re.findall(r'\d+', n.get('bounds')))) for n in nodes() if 'EditText' in (n.get('class') or '')]
+        if len(e) >= 2: break
+        time.sleep(1)
     for (a, b, c, d), t in zip(e[:2], (url, k)):
         sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(1); sh('input keyevent 123'); [sh('input keyevent ' + ' '.join(['67'] * 40)) for _ in range(2)]; sh(f"input text '{t}'"); time.sleep(.5); sh('input keyevent 4'); time.sleep(1)
 tap('^設定$'); time.sleep(1); form('http://127.0.0.1:8787/macros/s/abc/exec', 'wrong'); shot('30-link'); tap('^連線$'); T('密碼錯連不上', wait(lambda: find('密碼不對', 1), 6)); shot('31-wrong'); T('密碼錯不會記住', 'url' not in prefs(), prefs())
@@ -36,6 +39,6 @@ for a in [('School Tasks', 'Alpha', '2026-12-29'), ('School Tasks', 'Beta', '202
 app(); tap('^設定$'); time.sleep(1); tap('^現在更新$'); T('恢復後接得上', wait(lambda: 'Alpha' in items()), items()); shot('37-set')
 # 早上合併提醒：提醒前先問一次 Google
 ctl(done='Gone'); sh('input keyevent 3'); sh('am kill ' + P); sh('cmd notification cancel_all'); a = sh("dumpsys alarm | grep -A6 'RING' | head -20"); setclock(D(29, 7, 59, 57)); T('八點合併成一則', wait(lambda: 'Google Tasks' in notes(), 25), notes() + a); n = notes(); T('兩件都有，昨晚在電腦做完的不念', '今天有 2 件 Google Tasks' in n and 'Alpha' in n and 'Beta' in n and 'Gone' not in n, n); shade(); shot('38-digest'); sh('cmd statusbar collapse'); T('今天說過了', state().get('dig') == '2026-12-29', state().get('dig'))
-sh('cmd notification cancel_all'); sh(f'am broadcast -a android.intent.action.BOOT_COMPLETED -p {P}'); time.sleep(6); T('一天只說一次', '件 Google Tasks' not in notes(), notes())
+said = lambda: re.findall(r'm(?:Update|Creation)TimeMs=\d+', sh('dumpsys notification --noredact | grep -A60 "tag=day"'))[:2]; was = said(); sh(f'am broadcast -a android.intent.action.BOOT_COMPLETED -p {P}'); time.sleep(6); T('一天只說一次', len(was) == 2 and said() == was, (was, said()))
 app(); shot('39-home-day'); tap('^設定$'); time.sleep(1); tap('中斷連線'); time.sleep(1); tap('^中斷連線$'); [tap('^中斷連線$', 2) for _ in range(1) if 'url' in prefs()]; T('中斷後沒做的離開，手機記的留著', wait(lambda: 'Alpha' not in items()) and set(before) <= set(items()) and 'url' not in prefs(), items()); T('Google 那邊都還在', far('Alpha')['status'] == 'needsAction'); shot('40-off')
 c = sh("logcat -d | grep -E 'Process: tw.bacon|ANR in tw.bacon|chromium.*(ERROR:CONSOLE|Uncaught)|E Kuri|W KuriSync' | head -20"); T('Bacon 版沒有當機或錯誤', not c, c); fake.terminate()

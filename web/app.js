@@ -280,8 +280,10 @@ window.kuriSynced = e => { load(); if (!sheet) render(); toast(e || '更新好�
 window.kuriNotify = ok => { if (!ok) toast('通知沒有打開，時間到了我叫不到你', () => native.openSettings(true), '去打開'); if (page === 'set') render(); };
 window.kuriHeard = t => t ? heard(t) : openItem(); window.kuriShare = t => { page = 'home'; render(true); openItem(t.replace(/\s+/g, ' ').trim().slice(0, 200)); };
 const ymd = d => d ? +new Date(d + 'T00:00') : 0;
-window.kuriNew = d => { page = 'home'; if (!sheet) { if (mine && d) look(ymd(d)); if (mine) render(true); openItem('', base(ymd(d))); } };
-window.kuriDay = d => { if (sheet) return; page = 'home'; look(ymd(d) || now()); render(true); }; window.kuriToast = toast; window.kuriSaved = ok => toast(ok ? '備份存好了' : '沒有存成功，再試一次'); window.kuriImport = bring;
+window.kuriNew = d => { led = now(); page = 'home'; if (!sheet) { if (mine && d) look(ymd(d)); if (mine) render(true); openItem('', base(ymd(d))); } };
+let went = 0, led = 0; // 離開超過五分鐘再回來，從今天看起；從小工具點日期進來的除外
+if (mine) document.addEventListener('visibilitychange', () => { if (document.hidden) went = now(); else if (went && now() - went > 3e5 && now() - led > 5000 && day && !sheet) { look(now()); render(true); } });
+window.kuriDay = d => { led = now(); if (sheet) return; page = 'home'; look(ymd(d) || now()); render(true); }; window.kuriToast = toast; window.kuriSaved = ok => toast(ok ? '備份存好了' : '沒有存成功，再試一次'); window.kuriImport = bring;
 
 // 開著的時候也看時間：到點了栗子直接在畫面上說
 let mark = '';

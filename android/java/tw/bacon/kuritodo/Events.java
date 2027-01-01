@@ -21,7 +21,7 @@ import org.json.JSONObject;
 /** 鬧鐘、開機、通知按鈕、小工具打勾，全部進到這裡。 */
 public class Events extends BroadcastReceiver {
     static final String RING = "tw.bacon.kuritodo.RING", LOOK = "tw.bacon.kuritodo.LOOK", DONE = "tw.bacon.kuritodo.DONE", LATER = "tw.bacon.kuritodo.LATER", UNDO = "tw.bacon.kuritodo.UNDO";
-    private static final int NOTE = 1, DID = 2;
+    private static final int NOTE = 1, DID = 2, DAY = 3;
 
     @Override public void onReceive(Context c, Intent i) {
         String a = i.getAction() == null ? "" : i.getAction(), id = i.getData() == null ? "" : i.getData().getLastPathSegment();
@@ -42,30 +42,46 @@ public class Events extends BroadcastReceiver {
                 Store.edit(c, q -> Logic.snooze(q, id, now / 60000 * 60000 + 30 * 60000L));
                 manager(c).cancel(id, NOTE);
                 break;
-            default: ring(c, now, z);
+            default:
+                Sync.plan(c);
+                if (Sync.HAS && digestDue(Store.read(c), now, z)) {
+                    PendingResult p = goAsync();
+                    new Thread(() -> {
+                        try { Sync.before(c, 8000); ring(c, now, z); MainActivity.changed(); refresh(c); } finally { p.finish(); }
+                    }).start();
+                    return;
+                }
+                ring(c, now, z);
         }
         MainActivity.changed();
         refresh(c);
+        Sync.soon(c);
     }
+
+    private static boolean digestDue(JSONObject s, long now, ZoneId z) { long t = Logic.digest(s, now, z); return t > 0 && t <= now; }
 
     /** 到時間的都叫出來。開機後補叫關機時錯過的，也走這裡。 */
     private static void ring(Context c, long now, ZoneId z) {
         List<JSONObject> l = new ArrayList<>();
         Store.edit(c, q -> { l.addAll(Logic.due(q, now, z)); return !l.isEmpty(); });
         for (JSONObject i : l) remind(c, i, now, z);
+        List<JSONObject> day = new ArrayList<>(), late = new ArrayList<>();
+        Store.edit(c, q -> { if (!digestDue(q, now, z)) return false; day.addAll(Logic.days(q, now, z, false)); late.addAll(Logic.days(q, now, z, true)); Logic.said(q, now, z); return true; });
+        if (!day.isEmpty()) digest(c, day, late.size());
     }
 
     /** 待辦或設定變了：重排下一次提醒，收掉做完的通知，更新小工具。 */
     static void refresh(Context c) {
         long now = System.currentTimeMillis();
         JSONObject s = Store.read(c);
-        long t = Logic.next(s);
+        long t = Logic.next(s, now, ZoneId.systemDefault());
         AlarmManager m = c.getSystemService(AlarmManager.class);
         PendingIntent p = broadcast(c, new Intent(RING), 1);
         if (t == 0) m.cancel(p);
         else if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, p);
         else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, p);
         for (StatusBarNotification n : manager(c).getActiveNotifications()) if (n.getId() == NOTE && n.getTag() != null) { JSONObject i = Logic.item(s, n.getTag()); if (i == null || i.optLong("done") > 0) manager(c).cancel(n.getTag(), NOTE); }
+        if (Logic.days(s, now, ZoneId.systemDefault(), false).isEmpty()) manager(c).cancel("day", DAY);
         if (Widget.any(c)) {
             // 不叫醒手機，但亮著的時候要準時換樣子
             long k = Logic.nextLook(s, now, ZoneId.systemDefault()) + 1000;
@@ -97,6 +113,14 @@ public class Events extends BroadcastReceiver {
         String text = again ? (i.optBoolean("w") ? "還沒做完嗎？我再來叫你一次" : "原本是 " + Logic.label(i.optLong("at"), now, z)) : i.optBoolean("w") ? "時間到了，我會盯到你做完" : "時間到了";
         manager(c).notify(id, NOTE, note(c, "remind", i.optString("t"), text).setStyle(new Notification.BigTextStyle().bigText(text)).setWhen(now).setShowWhen(true)
             .addAction(action("完成", broadcast(c, of(DONE, id).putExtra("note", true), 11))).addAction(action("30 分鐘後", broadcast(c, of(LATER, id), 12))).build());
+    }
+
+    /** 早上一則講完今天的 Google Tasks。 */
+    private static void digest(Context c, List<JSONObject> day, int late) {
+        StringBuilder a = new StringBuilder(), b = new StringBuilder();
+        for (JSONObject i : day) { a.append(a.length() > 0 ? "、" : "").append(i.optString("t")); b.append(b.length() > 0 ? "\n" : "").append("・").append(i.optString("t")); }
+        if (late > 0) b.append("\n另外有 ").append(late).append(" 件過了日期");
+        manager(c).notify("day", DAY, note(c, "remind", "今天有 " + day.size() + " 件 Google Tasks", a.toString()).setStyle(new Notification.BigTextStyle().bigText(b)).setAutoCancel(true).build());
     }
 
     private static void did(Context c, JSONObject s, String id) {

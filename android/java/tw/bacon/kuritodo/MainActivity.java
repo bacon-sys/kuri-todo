@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
     /** 通知或小工具打了勾，而 App 正在畫面上；在背景的話，回來時 onResume 會接上。 */
     static void changed() { MainActivity a = now.get(); if (a != null && a.front) a.js("window.kuriReload&&kuriReload()"); }
 
-    @Override protected void onResume() { super.onResume(); front = true; web.onResume(); js("window.kuriReload&&kuriReload()"); }
+    @Override protected void onResume() { super.onResume(); front = true; web.onResume(); js("window.kuriReload&&kuriReload()"); Sync.opened(getApplicationContext()); }
     @Override protected void onPause() { front = false; web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { if (now.get() == this) now = new WeakReference<>(null); WebView w = web; web = null; w.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.kuriBack?kuriBack():false", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
     /** 網頁那邊叫得到的手機功能。 */
     private final class Bridge {
         @JavascriptInterface public String load() { return Store.text(MainActivity.this); }
-        @JavascriptInterface public void save(String t) { if (!Store.save(MainActivity.this, t)) throw new IllegalStateException("save"); runOnUiThread(() -> Events.refresh(MainActivity.this)); }
+        @JavascriptInterface public void save(String t) { if (!Store.save(MainActivity.this, t)) throw new IllegalStateException("save"); runOnUiThread(() -> Events.refresh(MainActivity.this)); Sync.changed(getApplicationContext()); }
         @JavascriptInterface public void ready() { runOnUiThread(() -> { ready = true; Runnable r = first; first = null; if (r != null) r.run(); }); }
         @JavascriptInterface public void voice() { runOnUiThread(MainActivity.this::talk); }
         /** 請系統把小工具放到主畫面；桌面不支援就回 false。 */
@@ -141,6 +141,11 @@ public class MainActivity extends Activity {
             AppWidgetManager m = getSystemService(AppWidgetManager.class);
             return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(MainActivity.this, "small".equals(kind) ? WidgetSmall.class : "line".equals(kind) ? WidgetLine.class : Widget.class), null, null);
         }
+        /** Google Tasks：分享版回空字串，畫面上就不會出現。 */
+        @JavascriptInterface public String google() { return Sync.status(MainActivity.this); }
+        @JavascriptInterface public void googleLink(String url, String key) { Sync.link(getApplicationContext(), url, key, e -> js("kuriLinked(" + JSONObject.quote(e) + ")")); }
+        @JavascriptInterface public void googleOff() { Sync.off(getApplicationContext(), () -> js("kuriReload();kuriToast('已經中斷連線')")); }
+        @JavascriptInterface public void googleNow() { Sync.now(getApplicationContext(), e -> js("kuriSynced(" + JSONObject.quote(e) + ")")); }
         @JavascriptInterface public boolean canNotify() { return notifyOn(); }
         @JavascriptInterface public void askNotify() {
             runOnUiThread(() -> {

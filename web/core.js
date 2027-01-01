@@ -6,8 +6,11 @@ const day0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; };
 const on = (t, plus, mins) => { const d = day0(t); d.setDate(d.getDate() + plus); d.setMinutes(mins); return +d; };
 const gap = (t, now) => Math.round((day0(t) - day0(now)) / DAY);
 const WD = '日一二三四五六';
-const SET = { theme: 'auto', every: 30, from: '22:00', to: '07:00', am: '08:00', eve: '17:30', pm: '20:00', widget: 'wood', words: ['買', '回訊息給', '打電話給', '帶'] };
+const SET = { theme: 'auto', every: 30, from: '22:00', to: '07:00', am: '08:00', eve: '17:30', pm: '20:00', dig: '08:00', widget: 'wood', words: ['買', '回訊息給', '打電話給', '帶'] };
 const fresh = () => ({ v: 1, items: [], old: 0, started: false, set: { ...SET, words: [...SET.words] } });
+// Google Tasks 來的事：g 記著 Google 那邊最後的樣子，和手機上不同就是還沒傳回去。只有日期的事 day 為真，at 放當天零點。
+const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+const goo = g => g && typeof g === 'object' && str(g.list, 200) ? { id: str(g.id, 200), list: str(g.list, 200), t: str(g.t, 1024), due: /^\d{4}-\d\d-\d\d$/.test(g.due) ? g.due : '', done: g.done ? 1 : 0 } : null;
 const isT = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
 /** 讀到舊檔、壞檔、別人的備份，都補成能用的樣子。 */
@@ -17,13 +20,16 @@ const mend = o => {
   s.started = !!o.started; if (o.tip) s.tip = true; s.old = Math.max(0, Math.floor(+o.old) || 0);
   if (['auto', 'day', 'night'].includes(q.theme)) s.set.theme = q.theme;
   if ([15, 30, 60].includes(+q.every)) s.set.every = +q.every;
-  for (const k of ['from', 'to', 'am', 'eve', 'pm']) if (isT(q[k])) s.set[k] = q[k];
+  for (const k of ['from', 'to', 'am', 'eve', 'pm', 'dig']) if (isT(q[k])) s.set[k] = q[k];
   if (['wood', 'clear'].includes(q.widget)) s.set.widget = q.widget;
   if (Array.isArray(q.words)) s.set.words = [...new Set(q.words.filter(w => typeof w === 'string' && w.trim()).map(w => w.trim().slice(0, 10)))].slice(0, 8);
+  if (Array.isArray(o.gl)) s.gl = o.gl.filter(l => l && str(l.id, 200) && typeof l.name === 'string').map(l => ({ id: str(l.id, 200), name: str(l.name, 100) })).slice(0, 50);
+  if (str(o.glast, 200)) s.glast = str(o.glast, 200); if (str(o.dig, 10)) s.dig = str(o.dig, 10);
   for (const i of Array.isArray(o.items) ? o.items : []) {
     if (!i || typeof i.t !== 'string' || !i.t.trim() || !i.id || seen.has(String(i.id))) continue; seen.add(String(i.id));
     const n = v => Number.isFinite(+v) && +v > 0 ? +v : 0;
-    s.items.push({ id: String(i.id).replace(/[^\w-]/g, ''), t: i.t.trim().slice(0, 200), c: n(i.c) || Date.now(), at: n(i.at), next: n(i.next), w: !!i.w && n(i.at) > 0, done: n(i.done) });
+    const g = goo(i.g), day = !!i.day && n(i.at) > 0;
+    s.items.push({ id: String(i.id).replace(/[^\w-]/g, ''), t: i.t.trim().slice(0, g ? 1024 : 200), c: n(i.c) || Date.now(), at: n(i.at), next: n(i.next), w: !!i.w && n(i.at) > 0, done: n(i.done), ...(day && { day }), ...(g && { g }) });
   }
   return s;
 };
@@ -99,10 +105,12 @@ const quick = (now, set = SET) => [
 // ---- 清單 ----
 const order = (a, b) => (a.at || Infinity) - (b.at || Infinity) || a.c - b.c;
 const open = s => s.items.filter(i => !i.done).sort((a, b) => a.at === b.at ? a.c - b.c : order(a, b));
-const groups = (s, now) => { const g = { late: [], today: [], tomorrow: [], later: [], free: [] }; for (const i of open(s)) (!i.at ? g.free : i.at <= now ? g.late : gap(i.at, now) === 0 ? g.today : gap(i.at, now) === 1 ? g.tomorrow : g.later).push(i); return g; };
-const put = (s, id, { t, at, w }, now) => { let i = s.items.find(q => q.id === id); if (!i) s.items.push(i = { id, c: now, at: 0, next: 0, done: 0 }); const moved = i.at !== at; i.t = t; i.at = at || 0; i.w = !!w && !!at; if (moved || !at) i.next = at > now ? at : 0; if (i.w && i.at && i.at <= now && !i.next) i.next = follow(now, s.set); return i; };
+/** 過了沒：只有日期的事，當天都不算過。 */
+const past = (i, now) => i.at > 0 && (i.day ? gap(i.at, now) < 0 : i.at <= now);
+const groups = (s, now) => { const g = { late: [], today: [], tomorrow: [], later: [], free: [] }; for (const i of open(s)) (!i.at ? g.free : past(i, now) ? g.late : gap(i.at, now) === 0 ? g.today : gap(i.at, now) === 1 ? g.tomorrow : g.later).push(i); return g; };
+const put = (s, id, { t, at, w, day, list }, now) => { let i = s.items.find(q => q.id === id); if (!i) s.items.push(i = { id, c: now, at: 0, next: 0, done: 0 }); day = !!day && !!at; const moved = i.at !== at || !!i.day !== day; i.t = t; i.at = at || 0; i.w = !!w && !!at && !day; if (day) i.day = true; else delete i.day; if (moved || !at) i.next = at > now && !day ? at : 0; if (i.w && i.at && i.at <= now && !i.next) i.next = follow(now, s.set); if (list && !i.g) { i.g = { id: '', list, t: '', due: '', done: 0 }; s.glast = list; } return i; };
 const finish = (s, id, now) => { const i = s.items.find(q => q.id === id); if (!i || i.done) return null; i.done = now; i.next = 0; return i; };
-const restore = (s, id, now) => { const i = s.items.find(q => q.id === id); if (!i || !i.done) return null; i.done = 0; i.next = i.at > now ? i.at : i.at && i.w ? follow(now, s.set) : 0; return i; };
+const restore = (s, id, now) => { const i = s.items.find(q => q.id === id); if (!i || !i.done) return null; i.done = 0; i.next = i.day ? 0 : i.at > now ? i.at : i.at && i.w ? follow(now, s.set) : 0; return i; };
 const purge = (s, now) => { const n = s.items.length; s.items = s.items.filter(i => !i.done || now - i.done < KEEP * DAY); s.old += n - s.items.length; return n !== s.items.length; };
 const total = s => s.old + s.items.filter(i => i.done).length;
 const jar = n => ({ full: n ? Math.floor((n - 1) / JAR) : 0, now: n ? (n - 1) % JAR + 1 : 0 });
@@ -120,5 +128,5 @@ const ics = (i, now) => {
   const alarm = m => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + e(i.t), `TRIGGER:PT${m}M`, 'END:VALARM'];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bacon//Kuri Todo//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${i.id}@kuri-todo`, 'DTSTAMP:' + u(now), 'DTSTART:' + u(i.at), 'DTEND:' + u(i.at + 15 * MIN), 'SUMMARY:' + e(i.t), 'DESCRIPTION:' + e('栗子幫你記的'), ...alarm(0), ...(i.w ? alarm(30) : []), 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 };
-root.Core = { MIN, DAY, JAR, KEEP, SET, WD, fresh, mend, parse, clock, dayName, label, quick, open, groups, put, finish, restore, purge, total, jar, doneOn, follow, due, snooze, ics, gap, on, hm, inQuiet, isT };
+root.Core = { MIN, DAY, JAR, KEEP, SET, WD, fresh, mend, parse, clock, dayName, label, quick, open, past, groups, put, finish, restore, purge, total, jar, doneOn, follow, due, snooze, ics, gap, on, hm, inQuiet, isT };
 })(typeof module !== 'undefined' ? module.exports : self);

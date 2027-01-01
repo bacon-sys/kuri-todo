@@ -95,9 +95,9 @@ public class Widget extends AppWidgetProvider {
         v.setImageViewResource(R.id.add, night ? R.drawable.plus_night : R.drawable.plus_day);
         if (layout == R.layout.w_line) {
             JSONObject q = l.isEmpty() ? null : l.get(0);
-            boolean past = q != null && q.optLong("at") > 0 && q.optLong("at") <= now;
+            boolean past = q != null && Logic.past(q, now, z);
             v.setInt(R.id.plate, "setBackgroundResource", clear ? card : R.drawable.none);
-            v.setTextViewText(R.id.label, q == null ? "桌上沒有待辦" : q.optLong("at") == 0 ? "有空再做" : past ? "時間過了" : Logic.label(q.optLong("at"), now, z));
+            v.setTextViewText(R.id.label, q == null ? "桌上沒有待辦" : q.optLong("at") == 0 ? "有空再做" : past ? "時間過了" : Logic.when(q, now, z));
             v.setTextColor(R.id.label, past ? late : soft);
             v.setTextViewText(R.id.title, q == null ? "有事就交給我" : q.optString("t"));
             v.setTextColor(R.id.title, ink);

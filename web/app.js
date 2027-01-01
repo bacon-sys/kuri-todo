@@ -10,6 +10,10 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 let s, bad = false;
 const load = () => { let o = null; try { const t = native ? native.load() : localStorage.getItem(KEY); o = t && JSON.parse(t); } catch {} s = C.mend(o); C.purge(s, now()); };
 const save = () => { try { const t = JSON.stringify(s); native ? native.save(t) : localStorage.setItem(KEY, t); bad = false; } catch { if (!bad) toast('沒有存成功，這支手機可能沒有空間了'); bad = true; } };
+// Google Tasks（只有 Bacon 版有，分享版這裡永遠是 null）
+const google = () => { try { return JSON.parse(native?.google?.() || 'null'); } catch { return null; } };
+const listName = id => (s.gl?.find(l => l.id === id)?.name ?? 'Google').replace(/\s*Tasks$/i, '') || 'Google';
+const ago = t => { const m = Math.floor((now() - t) / 6e4); return m < 1 ? '剛剛' : m < 60 ? `${m} 分鐘前` : C.gap(t, now()) === 0 ? C.clock(t) : C.label(t, now()); };
 const uid = () => now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // ---- 圖 ----
@@ -29,7 +33,9 @@ const short = (t, n = 12) => [...t].length > n ? [...t].slice(0, n - 1).join('')
 const report = () => {
   const g = C.groups(s, now()), n = g.late.length + g.today.length, all = C.open(s).length, did = C.doneOn(s, now());
   if (g.late.length) return `<em>${esc(short(g.late.at(-1).t))}</em>，做好了嗎？`;
-  if (g.today.length) return `今天還有 <em>${n} 件</em>。<span class="nb">${esc(C.clock(g.today[0].at))}</span>，${esc(short(g.today[0].t, 10))}。`;
+  const f = g.today.find(i => !i.day);
+  if (f) return `今天還有 <em>${n} 件</em>。<span class="nb">${esc(C.clock(f.at))}</span>，${esc(short(f.t, 10))}。`;
+  if (g.today.length) return `今天還有 <em>${n} 件</em>。先做「${esc(short(g.today[0].t, 10))}」吧。`;
   if (g.tomorrow.length) return `今天沒有要趕的。明天有 <em>${g.tomorrow.length} 件</em>。`;
   if (g.later.length) return `最近的一件是 ${esc(C.dayName(g.later[0].at, now()))}。`;
   if (all) return `有 <em>${all} 件</em>有空再做，不急。`;
@@ -46,9 +52,10 @@ const paintPet = () => {
 
 // ---- 畫面 ----
 let page = 'home', sheet = null;
-const meta = i => { const n = now(), o = []; if (i.at) { const p = i.at <= n; o.push(`<span class="${p ? 'past' : ''}">${ic('bell')}${p ? '已過 ' : ''}${esc([0, 1].includes(C.gap(i.at, n)) ? C.clock(i.at) : C.label(i.at, n))}</span>`); if (i.next && i.next !== i.at && !i.w) o.push(`<span>${ic('nap')}${esc(C.clock(i.next))} 再叫你</span>`); } if (i.w) o.push(`<span class="hot">${ic('eye')}盯著我</span>`); return o.length ? `<span class="meta">${o.join('')}</span>` : ''; };
+const meta = i => { const n = now(), o = []; if (i.at) { const p = C.past(i, n), near = [0, 1].includes(C.gap(i.at, n)); if (!i.day || !near) o.push(`<span class="${p ? 'past' : ''}">${ic(i.day ? 'cal' : 'bell')}${p ? '已過 ' : ''}${esc(i.day ? C.dayName(i.at, n) : near ? C.clock(i.at) : C.label(i.at, n))}</span>`); if (i.next && i.next !== i.at && !i.w) o.push(`<span>${ic('nap')}${esc(C.clock(i.next))} 再叫你</span>`); } if (i.w) o.push(`<span class="hot">${ic('eye')}盯著我</span>`); if (i.g) o.push(`<span class="tag">${esc(listName(i.g.list))}</span>`); return o.length ? `<span class="meta">${o.join('')}</span>` : ''; };
 const row = i => `<div class="item" data-id="${i.id}"><button class="box" data-a="tick" data-id="${i.id}" aria-label="完成：${esc(i.t)}"><i></i></button><button class="open" data-a="edit" data-id="${i.id}"><b>${esc(i.t)}</b>${meta(i)}</button></div>`;
 const GROUP = [['late', '時間過了'], ['today', '今天'], ['tomorrow', '明天'], ['later', '之後'], ['free', '有空再做']];
+const tipGoogle = () => { const g = google(); return g?.on && g.err && !/網路/.test(g.err) ? `<div class="tip"><span class="grow">Google Tasks 沒有更新。${esc(g.err)}</span><button class="link" data-a="go" data-v="set">去看看</button></div>` : ''; };
 const tipHome = () => native || home || s.tip || !(ios || droid) ? '' : `<div class="tip"><span class="grow">${ios ? '把我放到主畫面，資料才不會被 Safari 清掉。' : '這是網頁版。安裝 Android 版才會跳提醒。'}</span><button class="link" data-a="${ios ? 'howto' : 'apk'}">怎麼做</button></div>`;
 const VIEW = {
   home() {
@@ -56,7 +63,7 @@ const VIEW = {
     return `<section class="scene"><p class="date soft">${d.getMonth() + 1}月${d.getDate()}日 星期${C.WD[d.getDay()]}</p><button class="round" data-a="go" data-v="set" aria-label="設定">${ic('gear')}</button>
       <p class="say" id="say" aria-live="polite"></p><div id="pet"><div><canvas></canvas></div><button data-a="pet" aria-label="跟栗子說話"></button></div><div class="desk"></div>
       <button id="jar" data-a="go" data-v="jar" aria-label="瓜子罐，共 ${n} 顆">${jarArt(j.now)}<span>${n} 顆</span></button></section>
-      <div class="list">${tipHome()}${GROUP.map(([k, t]) => g[k].length ? `<h2>${t}</h2>${g[k].map(row).join('')}` : '').join('') || `<p class="empty">桌上沒有待辦。<br>想到什麼，直接打字或用說的。</p>`}</div>
+      <div class="list">${tipHome()}${tipGoogle()}${GROUP.map(([k, t]) => g[k].length ? `<h2>${t}</h2>${g[k].map(row).join('')}` : '').join('') || `<p class="empty">桌上沒有待辦。<br>想到什麼，直接打字或用說的。</p>`}</div>
       <div class="foot0">${s.set.words.length ? `<div class="words">${s.set.words.map((w, i) => `<button data-a="word" data-v="${i}">${esc(wordName(w))}</button>`).join('')}</div>` : ''}<div class="bar"><button class="field" data-a="new">想到什麼，寫給栗子</button><button class="round" data-a="voice" aria-label="用說的">${ic('mic')}</button><button class="round add" data-a="new" aria-label="新增一件">${ic('plus')}</button></div></div>`;
   },
   jar() {
@@ -70,20 +77,27 @@ const VIEW = {
     return `<div class="page"><div class="top"><button class="round" data-a="go" data-v="home" aria-label="回到桌面">${ic('back')}</button><h1>設定</h1></div>
       ${native ? `<div class="card"><h2>提醒</h2><div class="set"><span>通知${can ? '已經打開' : '還沒打開'}</span>${can ? '' : '<button class="link" data-a="allow">打開</button>'}</div><button class="set" data-a="late"><span>提醒不準時？</span><span class="soft">›</span></button></div>`
       : `<div class="card"><h2>${ios ? 'iPhone 版說明' : '網頁版說明'}</h2><p>${ios ? '網頁版不能自己跳通知，所以有時間的事，可以加進手機的行事曆，由行事曆提醒你。' : '網頁版關掉後不會跳通知。Android 手機請改用安裝版。'}</p><div class="pick" style="margin-top:12px">${ios ? '<button data-a="howto">放到主畫面</button>' : '<button data-a="apk">下載 Android 版</button>'}</div></div>`}
+      ${cardGoogle(time)}
       ${native ? `<div class="card"><h2>盯著我</h2><p class="soft small">沒做完，隔多久再叫一次</p><div class="pick" style="margin:12px 0 6px">${[15, 30, 60].map(v => `<button data-a="every" data-v="${v}" aria-pressed="${q.every === v}">${v} 分鐘</button>`).join('')}</div>${time('from', '晚上不吵我，從')}${time('to', '到早上')}</div>` : ''}
       <div class="card"><h2>快速時間</h2><p class="soft small">說「早上」「傍晚」「晚上」時，栗子用這個時間</p>${time('am', '早上')}${time('eve', '傍晚')}${time('pm', '晚上')}</div>
       <div class="card"><h2>常用小事</h2><p class="soft small">放在輸入列上面，點一下就帶入。最多 8 個。</p>${q.words.map((w, i) => `<div class="set ${i ? '' : 'first'}"><span>${esc(w)}</span><button class="link" data-a="word-del" data-v="${i}" aria-label="拿掉 ${esc(w)}">拿掉</button></div>`).join('')}${q.words.length < 8 ? '<div class="row" style="margin-top:8px"><input type="text" id="word" class="grow" maxlength="10" placeholder="例如：印" aria-label="新的常用小事"><button class="btn" data-a="word-add">加入</button></div>' : ''}</div>
       ${native ? `<div class="card"><h2>主畫面小工具</h2><p class="soft small">點一種就放到主畫面，也可以長按主畫面自己找。</p><div class="pick" style="margin-top:12px">${[['small', '小的 2×2'], ['wide', '清單 4×2'], ['line', '一條 4×1']].map(([v, n]) => `<button data-a="pin" data-v="${v}">${n}</button>`).join('')}</div><p style="margin:16px 0 9px">底色</p><div class="pick">${[['wood', '木屑窩'], ['clear', '透明']].map(([v, n]) => `<button data-a="widget" data-v="${v}" aria-pressed="${q.widget === v}">${n}</button>`).join('')}</div></div>` : ''}
       <div class="card"><h2>畫面明暗</h2><div class="pick" style="margin-top:12px">${[['auto', '晚上自動變夜燈'], ['day', '木屑窩'], ['night', '夜燈']].map(([v, n]) => `<button data-a="theme" data-v="${v}" aria-pressed="${q.theme === v}">${n}</button>`).join('')}</div></div>
-      <div class="card"><h2>備份</h2><p class="soft small">待辦只存在這支手機，不會上傳。換手機前先存一份。</p><div class="pick" style="margin-top:12px"><button data-a="backup">存備份檔</button><button data-a="restore">讀備份檔</button></div></div>
+      <div class="card"><h2>備份</h2><p class="soft small">${google()?.on ? '栗子記的只存在這支手機，換手機前先存一份。備份檔裡沒有 Google 的網址和密碼。' : '待辦只存在這支手機，不會上傳。換手機前先存一份。'}</p><div class="pick" style="margin-top:12px"><button data-a="backup">存備份檔</button><button data-a="restore">讀備份檔</button></div></div>
       <button class="btn red" data-a="wipe">清除所有資料</button></div>`;
   },
+};
+const cardGoogle = time => {
+  const g = google(); if (!g) return '';
+  if (!g.on) return `<div class="card"><h2>Google Tasks</h2><p class="soft small">連上之後，未完成的工作會和栗子的待辦排在一起。</p><div class="fields"><label>網址<input type="text" id="g-url" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" placeholder="結尾是 /exec"></label><label>密碼<input type="text" id="g-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="16 個字"></label></div><p class="err" id="g-err" aria-live="polite"></p><button class="btn" data-a="g-link" style="width:100%;margin-top:14px">連線</button></div>`;
+  const n = C.open(s).filter(i => i.g).length;
+  return `<div class="card"><h2>Google Tasks</h2><div class="set"><span>${n} 件未完成<br><span class="soft small">${g.last ? ago(g.last) + '更新' : '還沒更新'}</span></span><button class="link" data-a="g-now">現在更新</button></div>${g.err ? `<p class="err" style="padding-bottom:12px">${esc(g.err)}</p>` : ''}${time('dig', '早上合併提醒')}<button class="set" data-a="g-off"><span>中斷連線</span><span class="soft">›</span></button></div>`;
 };
 const wordName = w => ({ 買: '買東西', 回訊息給: '回訊息', 打電話給: '打電話', 帶: '帶東西' })[w] ?? w;
 const render = top => {
   const t = tod(), r = document.documentElement; r.dataset.tod = t; const v = n => getComputedStyle(r).getPropertyValue(n).trim(), up = v(page === 'home' ? '--sky' : '--bg');
   $('meta[name=theme-color]').content = up; native?.bars(up, v('--bg'), t !== 'night');
-  const y = scrollY; $('#view').innerHTML = VIEW[page](); paintPet();
+  const y = scrollY, half = top ? [] : ['g-url', 'g-key', 'word'].map(k => [k, $('#' + k)?.value]); $('#view').innerHTML = VIEW[page](); for (const [k, v] of half) if (v && $('#' + k)) $('#' + k).value = v; paintPet();
   if (page === 'jar') { const w = $('.card').clientWidth, n = C.jar(C.total(s)).now; Kuri.pile($('#pile'), n, w, n ? 34 + Math.ceil(n / 14) * 13 : 10); }
   scrollTo(0, top ? 0 : y);
 };
@@ -121,15 +135,21 @@ const close = () => { sheet = null; const e = $('#shade'); e.hidden = true; e.in
 const local = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const head = t => `<div class="row"><h2 class="grow" style="font-size:24px">${t}</h2><button class="x" data-a="close" aria-label="關閉">×</button></div>`;
 const SHEET = {
-  item() { const q = sheet; return `${head(q.id ? '修改這件事' : '交給栗子')}<textarea id="t" maxlength="200" enterkeyhint="done" aria-label="要做什麼" aria-describedby="err" placeholder="例如：明天三點打電話給書商">${esc(q.t)}</textarea><div id="more" style="display:grid;gap:13px">${more()}</div>
-    <p class="err" id="err" aria-live="polite"></p><div class="btns ${q.id ? 'wide' : ''}">${q.id ? '<button class="btn red" data-a="del">刪除</button>' : ''}<button class="btn" data-a="ok">${q.id ? '儲存' : '記下來'}</button></div>${q.id && q.at > now() && !native ? '<button class="link" data-a="cal-now">加到手機行事曆</button>' : ''}`; },
+  item() { const q = sheet; return `${head(q.id ? '修改這件事' : '交給栗子')}<textarea id="t" maxlength="${q.g ? 1024 : 200}" enterkeyhint="done" aria-label="要做什麼" aria-describedby="err" placeholder="例如：明天三點打電話給書商">${esc(q.t)}</textarea><div id="more" style="display:grid;gap:13px">${more()}</div>
+    <p class="err" id="err" aria-live="polite"></p><div class="btns ${q.id && !q.g ? 'wide' : ''}">${q.id && !q.g ? '<button class="btn red" data-a="del">刪除</button>' : ''}<button class="btn" data-a="ok">${q.id ? '儲存' : '記下來'}</button></div>${q.id && q.at > now() && !native ? '<button class="link" data-a="cal-now">加到手機行事曆</button>' : ''}`; },
   ask() { return `${head(sheet.title)}<p>${sheet.text}</p><div class="btns"><button class="btn line" data-a="close">${sheet.no ?? '取消'}</button><button class="btn" data-a="yes">${sheet.yes}</button></div>`; },
   hello() { return `<div style="text-align:center;height:196px"><canvas id="face" style="transform:scale(.8);transform-origin:50% 0"></canvas></div><h2 style="text-align:center;font-size:26px">嗨，我是栗子，你的小祕書</h2><p style="text-align:center">想到什麼就交給我。寫「明天三點打電話」，我會自己抓時間。<br>做完打勾，就收一顆瓜子。</p><div class="btns"><button class="btn" data-a="hello">${native ? '好，時間到了提醒我' : '開始'}</button></div>`; },
   howto() { return `${head('放到 iPhone 主畫面')}<ol><li>用 <b>Safari</b> 打開這一頁</li><li>按下方或右上角的「分享」</li><li>往下找「加入主畫面」，按「加入」</li><li>之後從主畫面的栗子打開</li></ol><p class="soft">放好以後再開始記，因為主畫面版和 Safari 的資料是分開的。</p><div class="btns"><button class="btn" data-a="tip-off">知道了</button></div>`; },
 };
-const when = q => q.at ? `<div class="when">${ic('bell')}<span class="grow">${esc(C.label(q.at, now()))}${q.at <= now() ? '<span class="err">　已經過了</span>' : ''}</span></div>` : '';
-const more = () => { const q = sheet, l = C.quick(now(), s.set); return `${when(q)}<div class="pick">${l.map((x, i) => `<button data-a="at" data-v="${x.at}" aria-pressed="${!q.own && q.at === x.at}">${x.n}</button>`).join('')}<button data-a="own" aria-pressed="${!!q.own}">自己選</button><button data-a="at" data-v="0" aria-pressed="${!q.at && !q.own}">不提醒</button></div>
-  ${q.own ? `<input type="datetime-local" id="own" value="${local(q.at || C.quick(now())[0].at)}" aria-label="提醒時間">` : ''}${q.at ? `<button class="set first" data-a="watch" role="switch" aria-checked="${!!q.w}" style="min-height:52px"><span style="line-height:1.35">盯著我<br><span class="soft small">${native ? `沒做完，每 ${s.set.every} 分鐘再叫一次` : '重要的事，行事曆會提醒兩次'}</span></span><span class="sw"></span></button>` : ''}`; };
+const when = q => q.at ? `<div class="when">${ic(q.day ? 'cal' : 'bell')}<span class="grow">${esc(q.day ? C.dayName(q.at, now()) : C.label(q.at, now()))}${C.past(q, now()) ? '<span class="err">　已經過了</span>' : ''}</span></div>` : '';
+const more = () => { const q = sheet, l = C.quick(now(), s.set); return `${when(q)}<div class="pick">${l.map((x, i) => `<button data-a="at" data-v="${x.at}" aria-pressed="${!q.own && q.at === x.at}">${x.n}</button>`).join('')}<button data-a="own" aria-pressed="${!!q.own}">自己選</button><button data-a="at" data-v="0" aria-pressed="${!q.at && !q.own}">${q.g ? '不訂日期' : '不提醒'}</button></div>
+  ${q.own ? `<input type="datetime-local" id="own" value="${local(q.at || C.quick(now(), s.set)[0].at)}" aria-label="提醒時間">` : ''}${q.at && !q.day ? `<button class="set first" data-a="watch" role="switch" aria-checked="${!!q.w}" style="min-height:52px"><span style="line-height:1.35">盯著我<br><span class="soft small">${native ? `沒做完，每 ${s.set.every} 分鐘再叫一次` : '重要的事，行事曆會提醒兩次'}</span></span><span class="sw"></span></button>` : ''}${also(q)}`; };
+// 新記的事可以選要不要也放進 Google；從 Google 來的，說明改了會怎樣
+const also = q => {
+  if (q.g) return `<p class="soft small"><span class="tag">${esc(listName(q.g.list))}</span>　改標題或日期，Google Tasks 會一起改；幾點只記在手機。要刪除請到 Google Tasks。</p>`;
+  if (!s.gl?.length || !google()?.on) return '';
+  return `<button class="set first" data-a="also" role="switch" aria-checked="${!!q.list}" style="min-height:52px"><span style="line-height:1.35">也存到 Google Tasks<br><span class="soft small">存標題和日期，幾點只記在手機</span></span><span class="sw"></span></button>${q.list ? `<div class="pick">${s.gl.map((l, i) => `<button data-a="list" data-v="${i}" aria-pressed="${q.list === l.id}">${esc(listName(l.id))}</button>`).join('')}</div>` : ''}`;
+};
 const openSheet = o => { close(); $('#toast').classList.remove('on'); sheet = o; const e = $('#shade'); e.hidden = false; e.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${SHEET[o.type]()}</div>`; fit(); if (o.type === 'hello') Kuri.draw($('#face'), { seeds: 0, pose: 4 }); if (o.type === 'item' && !o.id) { const t = $('#t'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); } else $('.btn:last-child', e)?.focus({ preventScroll: true }); };
 // 打字時自己抓時間；自己點過時間就不再改
 const read = () => { const q = sheet; q.t = $('#t').value; if (!q.hand) { const p = C.parse(q.t, now(), s.set), at = p.past ? 0 : p.at; q.auto = at > 0; if (at !== q.at) { q.at = at; if (!at) q.w = false; $('#more').innerHTML = more(); } $('#err').textContent = p.past ? '寫的時間已經過了，這樣存不會提醒' : ''; } else $('#err').textContent = ''; };
@@ -156,15 +176,19 @@ const DO = {
   pet: () => { if (!mood && napping()) return setMood({ pose: 9, say: '嗯……還有事要記嗎？' }); const [p, t] = CHAT[tapN++ % CHAT.length](); setMood({ pose: p, say: t }, 6000); },
   tick: (v, b) => tick(b.dataset.id, b), edit: (v, b) => { const i = s.items.find(q => q.id === b.dataset.id); if (i) openItem(i.t, { ...i, hand: true, was: i.at }); },
   undone: (v, b) => { const i = C.restore(s, b.dataset.id, now()); save(); render(); if (i) toast(`放回清單了：${short(i.t, 12)}`); },
-  at: v => { const q = sheet; q.t = $('#t').value; q.hand = true; q.own = false; q.at = +v; if (!q.at) q.w = false; if (q.auto) { const p = C.parse(q.t, now(), s.set); q.t = $('#t').value = p.t; q.auto = false; } $('#more').innerHTML = more(); $('#err').textContent = ''; },
-  own: () => { const q = sheet; q.t = $('#t').value; if (q.auto) { q.t = $('#t').value = C.parse(q.t, now(), s.set).t; q.auto = false; } q.hand = q.own = true; q.at = q.at || C.quick(now())[0].at; $('#more').innerHTML = more(); $('#own').focus(); },
+  at: v => { const q = sheet; q.t = $('#t').value; q.hand = true; q.own = q.day = false; q.at = +v; if (!q.at) q.w = false; if (q.auto) { const p = C.parse(q.t, now(), s.set); q.t = $('#t').value = p.t; q.auto = false; } $('#more').innerHTML = more(); $('#err').textContent = ''; },
+  own: () => { const q = sheet; q.t = $('#t').value; if (q.auto) { q.t = $('#t').value = C.parse(q.t, now(), s.set).t; q.auto = false; } q.hand = q.own = true; if (q.day) { const [h, m] = s.set.am.split(':').map(Number); q.at = C.on(q.at, 0, h * 60 + m); q.day = false; } q.at = q.at || C.quick(now(), s.set)[0].at; $('#more').innerHTML = more(); $('#own').focus(); },
+  also: () => { const q = sheet; q.list = q.list ? '' : s.gl.find(l => l.id === s.glast)?.id ?? s.gl[0].id; $('#more').innerHTML = more(); }, list: v => { sheet.list = s.gl[v].id; $('#more').innerHTML = more(); },
+  'g-link': () => { const u = $('#g-url').value.trim(), k = $('#g-key').value.trim(), b = $('[data-a=g-link]'); $('#g-err').textContent = ''; b.disabled = true; b.textContent = '連線中……'; native.googleLink(u, k); },
+  'g-now': () => { toast('正在問 Google……'); native.googleNow(); },
+  'g-off': () => openSheet({ type: 'ask', title: '中斷 Google Tasks？', text: '從 Google 來、還沒做的會離開這支手機，在 Google Tasks 裡都還在。瓜子和栗子自己記的會留著。', yes: '中斷連線', go: () => native.googleOff() }),
   watch: () => { sheet.w = !sheet.w; $('#more').innerHTML = more(); },
   ok: () => {
     const q = sheet, raw = $('#t').value.trim(), g = C.parse(raw, now(), s.set), p = q.hand || g.past ? { t: raw } : g, E = t => { $('#err').textContent = t; $('#t').focus(); };
-    if (!p.t) return E('先寫一下要做什麼'); if (q.at && q.at <= now() && q.at !== q.was) { $('#err').textContent = '這個時間已經過了，換一個吧'; return; }
-    const fresh = !q.id, i = C.put(s, q.id ?? uid(), { t: p.t, at: q.at, w: q.w }, now()); close(); page = 'home'; save(); render(fresh);
-    setMood({ pose: fresh ? 4 : 0, say: i.at > now() ? `記好了，${esc(C.dayName(i.at, now()))} <span class="nb">${esc(C.clock(i.at))}</span>${native ? ' 叫你' : ''}。` : fresh ? '記好了，有空再做就好。' : '改好了。' });
-    if (native && i.at > now()) native.askNotify(); if (!native && i.at > now() && (fresh || q.at !== q.was)) toast(ios ? '要手機提醒你嗎？' : '網頁版不會跳提醒', () => calendar(i), '加到行事曆');
+    if (!p.t) return E('先寫一下要做什麼'); if (q.at && !q.day && q.at <= now() && q.at !== q.was) { $('#err').textContent = '這個時間已經過了，換一個吧'; return; }
+    const fresh = !q.id, i = C.put(s, q.id ?? uid(), { t: p.t, at: q.at, w: q.w, day: q.day, list: q.list }, now()); close(); page = 'home'; save(); render(fresh);
+    setMood({ pose: fresh ? 4 : 0, say: i.at > now() && !i.day ? `記好了，${esc(C.dayName(i.at, now()))} <span class="nb">${esc(C.clock(i.at))}</span>${native ? ' 叫你' : ''}。` : fresh ? '記好了，有空再做就好。' : '改好了。' });
+    if (native && i.at > now() && !i.day) native.askNotify(); if (!native && i.at > now() && (fresh || q.at !== q.was)) toast(ios ? '要手機提醒你嗎？' : '網頁版不會跳提醒', () => calendar(i), '加到行事曆');
   },
   del: () => { const n = s.items.findIndex(q => q.id === sheet.id), i = s.items[n]; close(); s.items.splice(n, 1); save(); render(); toast('刪掉了', () => { s.items.push(i); save(); render(); }); },
   'cal-now': () => { const i = s.items.find(q => q.id === sheet.id); close(); calendar(i); },
@@ -174,10 +198,10 @@ const DO = {
   allow: () => native.openSettings(true), late: () => openSheet({ type: 'ask', title: '讓提醒準時', text: '三星手機會讓少用的 App 休眠。到「應用程式資訊 → 電池」，選「不受限制」，提醒就不容易被擋掉。', yes: '帶我去設定', go: () => native.openSettings(false) }),
   every: v => { s.set.every = +v; save(); render(); }, theme: v => { s.set.theme = v; save(); render(); }, widget: v => { s.set.widget = v; save(); render(); }, pin: v => { if (!native.pin(v)) toast('請長按主畫面，從「小工具」裡找栗子待辦'); },
   'word-del': v => { const old = [...s.set.words]; s.set.words.splice(v, 1); save(); render(); toast('拿掉了', () => { s.set.words = old; save(); render(); }); },
-  'word-add': () => { const w = $('#word').value.trim(); if (!w) return $('#word').focus(); if (s.set.words.includes(w)) return toast('已經有這個了'); s.set.words.push(w); save(); render(); },
+  'word-add': () => { const w = $('#word').value.trim(); if (!w) return $('#word').focus(); if (s.set.words.includes(w)) return toast('已經有這個了'); s.set.words.push(w); $('#word').value = ''; save(); render(); },
   backup: () => { const t = JSON.stringify(s), n = `栗子待辦備份-${local(now()).slice(0, 10)}.json`; if (native) return native.backup(t, n); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = n; a.click(); },
   restore: () => native ? native.restore() : $('#file').click(),
-  wipe: () => openSheet({ type: 'ask', title: '清除所有資料？', text: '待辦、做完的事和瓜子都會清掉，不能復原。設定會留著。', yes: '全部清除', go: () => { s.items = []; s.old = 0; save(); page = 'home'; render(true); } }),
+  wipe: () => openSheet({ type: 'ask', title: '清除所有資料？', text: google()?.on ? '手機上的待辦、做完的事和瓜子都會清掉，不能復原。Google Tasks 不受影響，下次更新會再匯入。' : '待辦、做完的事和瓜子都會清掉，不能復原。設定會留著。', yes: '全部清除', go: () => { s.items = []; s.old = 0; save(); page = 'home'; render(true); } }),
 };
 const bring = t => { let o; try { o = JSON.parse(t); } catch {} if (!o || !Array.isArray(o.items) || !o.set) return toast('這不是栗子待辦的備份檔'); const n = C.mend(o); openSheet({ type: 'ask', title: '換成備份的內容？', text: `備份裡有 ${C.open(n).length} 件待辦、${C.total(n)} 顆瓜子。現在手機裡的會被換掉。`, yes: '換成備份', go: () => { s = n; s.started = true; save(); page = 'home'; render(true); toast('讀好了'); } }); };
 
@@ -188,7 +212,9 @@ addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) retur
 
 // ---- 手機端叫得到的 ----
 window.kuriBack = () => { if (sheet) { if (sheet.type !== 'hello') close(); return true; } if (page !== 'home') { page = 'home'; render(true); return true; } return false; };
-window.kuriReload = () => { if (sheet || busy.size) { const q = native?.load(); if (q && sheet?.type === 'item') s = C.mend(JSON.parse(q)); return; } load(); render(); };
+window.kuriReload = () => { if (sheet || busy.size) { const q = native?.load(); if (q) s = C.mend(JSON.parse(q)); return; } load(); if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) render(); };
+window.kuriLinked = e => { if (!e) { load(); render(); toast(`連上了，匯入 ${C.open(s).filter(i => i.g).length} 件`); native.askNotify(); return; } const b = $('[data-a=g-link]'); if (b) { b.disabled = false; b.textContent = '連線'; $('#g-err').textContent = e; } else toast(e); };
+window.kuriSynced = e => { load(); if (!sheet) render(); toast(e || '更新好了'); };
 window.kuriNotify = ok => { if (!ok) toast('通知沒有打開，時間到了我叫不到你', () => native.openSettings(true), '去打開'); if (page === 'set') render(); };
 window.kuriHeard = t => t ? heard(t) : openItem(); window.kuriShare = t => { page = 'home'; render(true); openItem(t.replace(/\s+/g, ' ').trim().slice(0, 200)); };
 window.kuriNew = () => { page = 'home'; if (!sheet) openItem(); }; window.kuriToast = toast; window.kuriSaved = ok => toast(ok ? '備份存好了' : '沒有存成功，再試一次'); window.kuriImport = bring;
@@ -196,7 +222,7 @@ window.kuriNew = () => { page = 'home'; if (!sheet) openItem(); }; window.kuriTo
 // 開著的時候也看時間：到點了栗子直接在畫面上說
 let mark = '';
 setInterval(() => {
-  const k = tod() + new Date().getHours() + C.open(s).filter(i => i.at && i.at <= now()).length + C.gap(now(), 0); let hit = [];
+  const k = tod() + new Date().getHours() + C.open(s).filter(i => C.past(i, now())).length + C.gap(now(), 0); let hit = [];
   if (!native) { hit = C.due(s, now()); if (hit.length) save(); }
   if (k !== mark || hit.length) { const first = !mark; mark = k; if (!first && !sheet && !busy.size && !(page === 'set')) render(); }
   if (hit.length && !sheet) setMood({ pose: 6, hop: true, say: `時間到了：<em>${esc(short(hit[0].t))}</em>` }, 15000);

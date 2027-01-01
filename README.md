@@ -7,8 +7,12 @@
 
 待辦只存在自己的手機裡，不會上傳。Android 版沒有網路權限。
 
+**Bacon 版**（自己用）：同一份程式，多了和自己的 Google Tasks 同步。在 Releases 裡標「Pre-release」的就是。要先把 `google/Code.gs` 放進自己的 Apps Script，再把網址和密碼填進 App 的設定；兩樣都只存在手機，不在這裡。推送時訊息寫 `[bacon]` 只發布這一版，`[test]` 都不發布。
+
 - `web/`：App 畫面，也是 iPhone 用的網頁版。`core.js` 是所有規則（句子裡的時間、提醒、瓜子）。
 - `android/`：外殼、通知、小工具。`Logic.java` 的規則要和 `core.js` 一致；`layouts.py`、`images.py` 產生小工具的版面和圖。
+- `android/bacon/`、`android/plain/`：兩版不同的地方。連網路的程式只在前者。
+- `google/Code.gs`：Google 那端的窗口，只讀、打勾、改、新增，沒有刪除。
 - `tests/`：規則、畫面、模擬手機的測試。
 
 推到 `main` 會自動測試並發布。簽章金鑰放在 Secrets 的 `KURI_TODO_KEY`。字型是 [Huninn](https://github.com/justfont/Huninn)（SIL OFL 1.1）。

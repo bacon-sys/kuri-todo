@@ -53,7 +53,7 @@ final class Logic {
         JSONObject i = item(s, id);
         if (i == null || i.optLong("done") == 0) return false;
         long t = i.optLong("at");
-        put(i, "done", 0); put(i, "next", t > now ? t : t > 0 && i.optBoolean("w") ? follow(s, now, z) : 0);
+        put(i, "done", 0); put(i, "next", i.optBoolean("day") ? 0 : t > now ? t : t > 0 && i.optBoolean("w") ? follow(s, now, z) : 0);
         return true;
     }
 
@@ -83,6 +83,23 @@ final class Logic {
 
     /** 最近一次要叫的時刻，沒有就回 0。 */
     static long next(JSONObject s) { long t = 0; for (JSONObject i : open(s)) { long q = i.optLong("next"); if (q > 0 && (t == 0 || q < t)) t = q; } return t; }
+    /** 連同早上的合併提醒一起算。 */
+    static long next(JSONObject s, long now, ZoneId z) { long a = next(s), b = digest(s, now, z); return a == 0 ? b : b == 0 ? a : Math.min(a, b); }
+
+    // ---- 只有日期的事（Google Tasks）：早上合併成一則 ----
+    static LocalTime digestTime(JSONObject s) { return time(set(s), "dig", "08:00"); }
+    /** 下一次合併提醒的時刻；今天該叫而還沒叫，就是現在或稍早。 */
+    static long digest(JSONObject s, long now, ZoneId z) {
+        LocalDate today = at(now, z).toLocalDate(), d = null;
+        boolean said = today.toString().equals(s.optString("dig"));
+        for (JSONObject i : open(s)) if (i.optBoolean("day")) { LocalDate q = at(i.optLong("at"), z).toLocalDate(); if (!q.isBefore(today) && !(said && q.equals(today)) && (d == null || q.isBefore(d))) d = q; }
+        return d == null ? 0 : d.atTime(digestTime(s)).atZone(z).toInstant().toEpochMilli();
+    }
+    static List<JSONObject> days(JSONObject s, long now, ZoneId z, boolean late) { List<JSONObject> l = new ArrayList<>(); for (JSONObject i : open(s)) if (i.optBoolean("day")) { long g = gap(i.optLong("at"), now, z); if (late ? g < 0 : g == 0) l.add(i); } return l; }
+    static void said(JSONObject s, long now, ZoneId z) { try { s.put("dig", at(now, z).toLocalDate().toString()); } catch (JSONException e) { throw new IllegalStateException(e); } }
+
+    /** 過了沒：只有日期的事，當天都不算過。 */
+    static boolean past(JSONObject i, long now, ZoneId z) { long t = i.optLong("at"); return t > 0 && (i.optBoolean("day") ? gap(t, now, z) < 0 : t <= now); }
 
     static boolean night(JSONObject s, long now, ZoneId z) {
         String k = set(s).optString("theme", "auto");
@@ -111,10 +128,11 @@ final class Logic {
 
     private static long gap(long t, long now, ZoneId z) { return ChronoUnit.DAYS.between(at(now, z).toLocalDate(), at(t, z).toLocalDate()); }
     private static String day(long t, long now, ZoneId z) { long g = gap(t, now, z); LocalDate d = at(t, z).toLocalDate(); return g == 0 ? "今天" : g == 1 ? "明天" : g == 2 ? "後天" : g == -1 ? "昨天" : d.getMonthValue() + "/" + d.getDayOfMonth(); }
+    static String when(JSONObject i, long now, ZoneId z) { long t = i.optLong("at"); return i.optBoolean("day") ? day(t, now, z) : label(t, now, z); }
     static String label(long t, long now, ZoneId z) { return day(t, now, z) + " " + clock(t, z); }
 
     /** 清單右邊的短時間。 */
-    static String brief(JSONObject i, long now, ZoneId z) { long t = i.optLong("at"); return t == 0 ? "" : t <= now ? "已過" : gap(t, now, z) == 0 ? clock(t, z).replace(" ", "") : day(t, now, z); }
+    static String brief(JSONObject i, long now, ZoneId z) { long t = i.optLong("at"); return t == 0 ? "" : past(i, now, z) ? "已過" : gap(t, now, z) == 0 && !i.optBoolean("day") ? clock(t, z).replace(" ", "") : day(t, now, z); }
 
     /** 今天要做的（含已過時的）有幾件。 */
     static int today(JSONObject s, long now, ZoneId z) { int n = 0; for (JSONObject i : open(s)) if (i.optLong("at") > 0 && gap(i.optLong("at"), now, z) <= 0) n++; return n; }

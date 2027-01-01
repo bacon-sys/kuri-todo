@@ -91,4 +91,5 @@ setting('^清單 4×2$', '23-pin'); T('請系統放上主畫面', find('Add to h
 app(); sh('input keyevent 4'); time.sleep(1); app(); sh('input swipe 500 700 500 2000 200'); time.sleep(1); k = sum(i['done'] > 0 for i in state()['items']); T('畫面上打勾', tap('^完成：')); time.sleep(3); shot('25-tick'); T('多一顆瓜子', sum(i['done'] > 0 for i in state()['items']) == k + 1); T('打開瓜子罐', tap('^瓜子罐')); time.sleep(1); shot('26-jar'); sh('input keyevent 4'); time.sleep(1); T('返回鍵回桌面', find('想到什麼，寫給栗子', 3)); sh('input keyevent 4'); time.sleep(1); T('再按離開 App', P not in sh('dumpsys activity activities | grep -m1 ResumedActivity'))
 k = len(state()['items']); sh('am force-stop ' + P); app(); T('關掉重開資料還在', len(state()['items']) == k); sh('input keyevent 3'); time.sleep(1); sh('input swipe 500 1800 500 500 200'); shot('27-apps')
 c = sh("logcat -d | grep -E 'Process: tw.bacon|ANR in tw.bacon|chromium.*(ERROR:CONSOLE|Uncaught)|E Kuri' | head -20"); T('沒有當機或錯誤訊息', not c, c); c = sh('logcat -b crash -d | grep -i bacon | head'); T('當機紀錄是空的', not c, c)
+exec(open('tests/emu_google.py', encoding='utf8').read())
 say(f'{ok}/{all_} 通過'); open('shots/log.txt', 'w').write('\n'.join(log))

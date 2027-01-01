@@ -15,14 +15,19 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - name: 測計算規則
         run: |
-          node tests/core.test.js
+          node tests/core.test.js; node tests/google.test.js
           curl -sSfo /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
-          mkdir -p /tmp/t && javac -encoding UTF-8 -cp /tmp/json.jar -d /tmp/t android/java/tw/bacon/kuritodo/Logic.java tests/LogicTest.java && java -cp /tmp/t:/tmp/json.jar tw.bacon.kuritodo.LogicTest
+          mkdir -p /tmp/t && javac -encoding UTF-8 -cp /tmp/json.jar -d /tmp/t android/java/tw/bacon/kuritodo/Logic.java android/bacon/java/tw/bacon/kuritodo/Merge.java tests/LogicTest.java tests/MergeTest.java && java -cp /tmp/t:/tmp/json.jar tw.bacon.kuritodo.LogicTest && java -cp /tmp/t:/tmp/json.jar tw.bacon.kuritodo.MergeTest
       - name: 打包
         run: |
           ls $ANDROID_HOME/platforms; [ -d $ANDROID_HOME/platforms/android-35 ] || yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35"
-          android/build.sh ${{ github.run_number }}
-          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | grep -E '^[0-9.]+$' | sort -V | tail -1); JAR=$ANDROID_HOME/platforms/android-35/android.jar; cd tests/host; mkdir -p cls
+          for f in plain bacon bacontest; do android/build.sh ${{ github.run_number }} $f; done
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | grep -E '^[0-9.]+$' | sort -V | tail -1)
+          # 分享版不可以有網路權限；Bacon 版要有，而且只能連 Google
+          if $BT/aapt2 dump permissions android/out/kuri-todo.apk | grep -i "INTERNET\|NETWORK"; then exit 1; fi
+          $BT/aapt2 dump permissions android/out/kuri-todo-bacon.apk | grep INTERNET
+          $BT/aapt2 dump resources android/out/kuri-todo-bacon.apk | grep -A1 string/gate | grep "https://script.google.com/"
+          JAR=$ANDROID_HOME/platforms/android-35/android.jar; cd tests/host; mkdir -p cls
           $BT/aapt2 link -o b.apk -I $JAR --manifest AndroidManifest.xml --min-sdk-version 31 --target-sdk-version 34
           javac -nowarn -source 11 -target 11 -cp $JAR -d cls java/t/host/Main.java && $BT/d8 --min-api 31 --lib $JAR --output . $(find cls -name '*.class') && zip -q b.apk classes.dex && $BT/zipalign -f 4 b.apk a.apk
           keytool -genkeypair -keystore k.p12 -storepass kuritodo -alias t -keyalg RSA -validity 30 -dname CN=t && $BT/apksigner sign --ks k.p12 --ks-pass pass:kuritodo --out host.apk a.apk
@@ -44,18 +49,22 @@ jobs:
       - name: 留下畫面
         if: always()
         run: |
-          mkdir -p shots; touch shots/log.txt; cp android/out/kuri-todo.apk shots/ 2>/dev/null || true; cp $ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar shots/ 2>/dev/null || true; cd shots; git init -q -b ci-shots; git add -A
+          mkdir -p shots; touch shots/log.txt; cp android/out/kuri-todo*.apk shots/ 2>/dev/null || true; cp $ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar shots/ 2>/dev/null || true; cd shots; git init -q -b ci-shots; git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "測試畫面 ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-shots
       - name: 測試沒過就停
         run: grep -q "✗" shots/log.txt && { cat shots/log.txt; exit 1; } || grep "通過" shots/log.txt
       - name: 放上下載頁
-        if: env.KURI_TODO_KEY != '' && !contains(github.event.head_commit.message, '[test]')
+        if: env.KURI_TODO_KEY != '' && !contains(github.event.head_commit.message, '[test]') && !contains(github.event.head_commit.message, '[bacon]')
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release create "v1.${{ github.run_number }}" android/out/kuri-todo.apk --title "栗子待辦 1.${{ github.run_number }}" --notes "手機打開這頁，下載 kuri-todo.apk，點開安裝。直接蓋過舊版，待辦會留著。"
+      - name: 放上 Bacon 版
+        if: env.KURI_TODO_KEY != '' && !contains(github.event.head_commit.message, '[test]')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "bacon-1.${{ github.run_number }}" android/out/kuri-todo-bacon.apk --prerelease --target ${{ github.sha }} --title "栗子待辦 Bacon 版 1.${{ github.run_number }}" --notes "可以和自己的 Google Tasks 同步，要先設定才會連線。一般使用請下載分享版：https://github.com/${{ github.repository }}/releases/latest"
   web:
     needs: build
-    if: "!contains(github.event.head_commit.message, '[test]')"
+    if: "!contains(github.event.head_commit.message, '[test]') && !contains(github.event.head_commit.message, '[bacon]')"
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.go.outputs.page_url }}" }
     steps:

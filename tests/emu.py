@@ -1,6 +1,6 @@
 # 在模擬手機上實際操作 App：記事情、允許通知、等鬧鐘響、從通知和小工具打勾
 import subprocess as sp, re, time, json, os, datetime as dt, xml.etree.ElementTree as ET
-os.makedirs('shots', exist_ok=True); log = []; ok = all_ = 0; P = 'tw.bacon.kuritodo'
+os.makedirs('shots', exist_ok=True); log = []; import atexit; atexit.register(lambda: open('shots/log.txt', 'w').write('\n'.join(log + ([] if done else ['✗ 測試中途停掉'])))); done = False; ok = all_ = 0; P = 'tw.bacon.kuritodo'
 def sh(c, t=60):
     try: return sp.run(['adb', 'shell', c], capture_output=True, text=True, timeout=t).stdout.strip()
     except sp.TimeoutExpired: return ''
@@ -29,6 +29,13 @@ def tap(t, tries=8):
     p = find(t, tries)
     if not p: say('  找不到', t); return False
     sh(f'input tap {p[0]} {p[1]}'); time.sleep(1); return True
+def settle(t):
+    # 鍵盤彈出來時按鈕會往上移，等位置不動了再按
+    a = None
+    for _ in range(8):
+        b = find(t, 3)
+        if b and b == a: return
+        a = b; time.sleep(.7)
 def state():
     try: return json.loads(sh(f'cat /data/data/{P}/files/state.json'))
     except Exception: return {}
@@ -40,7 +47,7 @@ D = lambda d, h, m, s=0: dt.datetime(2026, 12, d, h, m, s)
 MS = lambda d, h, m: int(dt.datetime(2026, 12, d, h, m, tzinfo=dt.timezone(dt.timedelta(hours=8))).timestamp() * 1000)
 def notes(): return sh('dumpsys notification --noredact | grep -E "NotificationRecord|android.title=|android.text=" | grep -A2 bacon')
 def app(): sh(f'am start -W -n {P}/.MainActivity'); time.sleep(3)
-def share(t): sh(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{t}' -n {P}/.MainActivity"); time.sleep(3)
+def share(t): sh(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{t}' -n {P}/.MainActivity"); time.sleep(3); settle('^記下來$')
 def items(): return {i['t']: i for i in state().get('items', [])}
 def widgets(n): sh('am start -W -n t.host/.Main'); time.sleep(3); shot(n)
 def shade(): sh('cmd statusbar expand-notifications'); time.sleep(2)
@@ -92,4 +99,4 @@ app(); sh('input keyevent 4'); time.sleep(1); app(); sh('input swipe 500 700 500
 k = len(state()['items']); sh('am force-stop ' + P); app(); T('關掉重開資料還在', len(state()['items']) == k); sh('input keyevent 3'); time.sleep(1); sh('input swipe 500 1800 500 500 200'); shot('27-apps')
 c = sh("logcat -d | grep -E 'Process: tw.bacon|ANR in tw.bacon|chromium.*(ERROR:CONSOLE|Uncaught)|E Kuri' | head -20"); T('沒有當機或錯誤訊息', not c, c); c = sh('logcat -b crash -d | grep -i bacon | head'); T('當機紀錄是空的', not c, c)
 exec(open('tests/emu_google.py', encoding='utf8').read())
-say(f'{ok}/{all_} 通過'); open('shots/log.txt', 'w').write('\n'.join(log))
+say(f'{ok}/{all_} 通過'); done = True
